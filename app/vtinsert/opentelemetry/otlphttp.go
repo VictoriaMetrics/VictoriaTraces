@@ -128,10 +128,10 @@ func handleJSONRequest(r *http.Request, w http.ResponseWriter) {
 			req         otelpb.ExportTraceServiceRequest
 			callbackErr error
 		)
-		tsp := cp.NewTraceProcessor("opentelemetry_traces_otlphttp_json", false)
 		if callbackErr = json.Unmarshal(data, &req); callbackErr != nil {
 			return fmt.Errorf("cannot unmarshal request from %d json bytes: %w", len(data), callbackErr)
 		}
+		tsp := cp.NewTraceProcessor("opentelemetry_traces_otlphttp_json", false)
 		callbackErr = pushExportTraceServiceRequest(&req, tsp)
 		tsp.MustClose()
 		return callbackErr
