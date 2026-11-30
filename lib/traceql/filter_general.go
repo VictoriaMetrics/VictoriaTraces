@@ -133,7 +133,7 @@ func (fc *filterCommon) String() string {
 	} else if fieldName == "kind" {
 		// map span kind (server, client, producer, consumer...) to numeric OpenTelemetry SpanKind values.
 		fieldValue = rewriteSpanKindInRegex(fieldValue)
-	} else if fieldName == otelpb.DurationField {
+	} else if fieldName == "duration" {
 		// translate duration to nanosecond.
 		if duration, ok := tryParseDuration(fieldValue); ok {
 			fieldValue = strconv.FormatInt(duration, 10)
