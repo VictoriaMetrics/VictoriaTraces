@@ -439,7 +439,7 @@ func decodeEvent(src []byte, fs *logstorage.Fields, fb *fmtBuffer, eventIdx int)
 			if !ok {
 				return fmt.Errorf("cannot read span event attributes data")
 			}
-			if err = decodeKeyValueWithPrefixSuffix(data, fs, fb, "", pb.EventPrefix+pb.EventAttrPrefix, eventFieldSuffix); err != nil {
+			if err = decodeKeyValueWithPrefixSuffix(data, fs, fb, "", pb.EventPrefix+pb.EventAttrPrefix, eventFieldSuffix, 0); err != nil {
 				return fmt.Errorf("cannot decode span event attributes: %w", err)
 			}
 		case 4:
@@ -499,7 +499,7 @@ func decodeLink(src []byte, fs *logstorage.Fields, fb *fmtBuffer, linkIdx int) (
 			if !ok {
 				return fmt.Errorf("cannot read span link attributes data")
 			}
-			if err = decodeKeyValueWithPrefixSuffix(data, fs, fb, "", pb.LinkPrefix+pb.LinkAttrPrefix, linkFieldSuffix); err != nil {
+			if err = decodeKeyValueWithPrefixSuffix(data, fs, fb, "", pb.LinkPrefix+pb.LinkAttrPrefix, linkFieldSuffix, 0); err != nil {
 				return fmt.Errorf("cannot decode span link attributes: %w", err)
 			}
 		case 5:
@@ -556,7 +556,7 @@ func decodeStatus(src []byte, fs *logstorage.Fields, fb *fmtBuffer) (statusCode 
 }
 
 // decodeKeyValueWithPrefixSuffix parses a KeyValue message from src.
-func decodeKeyValueWithPrefixSuffix(src []byte, fs *logstorage.Fields, fb *fmtBuffer, parentField, prefix, suffix string) error {
+func decodeKeyValueWithPrefixSuffix(src []byte, fs *logstorage.Fields, fb *fmtBuffer, parentField, prefix, suffix string, depth int) error {
 	// message KeyValue {
 	//   string key = 1;
 	//   AnyValue value = 2;
@@ -584,17 +584,17 @@ func decodeKeyValueWithPrefixSuffix(src []byte, fs *logstorage.Fields, fb *fmtBu
 		return nil
 	}
 
-	if err := decodeAnyValue(valueData, fs, fb, fieldName, prefix, suffix); err != nil {
+	if err := decodeAnyValue(valueData, fs, fb, fieldName, prefix, suffix, depth); err != nil {
 		return fmt.Errorf("cannot decode AnyValue: %w", err)
 	}
 	return nil
 }
 
 func decodeKeyValue(src []byte, fs *logstorage.Fields, fb *fmtBuffer, fieldNamePrefix string) error {
-	return decodeKeyValueWithPrefixSuffix(src, fs, fb, "", fieldNamePrefix, "")
+	return decodeKeyValueWithPrefixSuffix(src, fs, fb, "", fieldNamePrefix, "", 0)
 }
 
-func decodeAnyValue(src []byte, fs *logstorage.Fields, fb *fmtBuffer, fieldName, prefix, suffix string) (err error) {
+func decodeAnyValue(src []byte, fs *logstorage.Fields, fb *fmtBuffer, fieldName, prefix, suffix string, depth int) (err error) {
 	// message AnyValue {
 	//   oneof value {
 	//     string string_value = 1;
@@ -606,6 +606,10 @@ func decodeAnyValue(src []byte, fs *logstorage.Fields, fb *fmtBuffer, fieldName,
 	//     bytes bytes_value = 7;
 	//   }
 	// }
+
+	if depth > maxAnyValueDepth {
+		return fmt.Errorf("too deep AnyValue nesting; it mustn't exceed %d levels", maxAnyValueDepth)
+	}
 
 	fullFieldName := fb.formatPrefixAndSuffixName(prefix, fieldName, suffix)
 	var fc easyproto.FieldContext
@@ -654,7 +658,7 @@ func decodeAnyValue(src []byte, fs *logstorage.Fields, fb *fmtBuffer, fieldName,
 
 			a := jsonArenaPool.Get()
 			// Encode arrays as JSON to match the behavior of /insert/jsonline
-			arr, err := decodeArrayValueToJSON(data, a, fb)
+			arr, err := decodeArrayValueToJSON(data, a, fb, depth+1)
 			if err != nil {
 				jsonArenaPool.Put(a)
 				return fmt.Errorf("cannot decode ArrayValue: %w", err)
@@ -668,7 +672,7 @@ func decodeAnyValue(src []byte, fs *logstorage.Fields, fb *fmtBuffer, fieldName,
 			if !ok {
 				return fmt.Errorf("cannot read KeyValueList")
 			}
-			if err := decodeKeyValueList(data, fs, fb, fieldName, prefix, suffix); err != nil {
+			if err := decodeKeyValueList(data, fs, fb, fieldName, prefix, suffix, depth+1); err != nil {
 				return fmt.Errorf("cannot decode KeyValueList: %w", err)
 			}
 		case 7:
@@ -683,7 +687,7 @@ func decodeAnyValue(src []byte, fs *logstorage.Fields, fb *fmtBuffer, fieldName,
 	return nil
 }
 
-func decodeKeyValueList(src []byte, fs *logstorage.Fields, fb *fmtBuffer, parentField, prefix, suffix string) (err error) {
+func decodeKeyValueList(src []byte, fs *logstorage.Fields, fb *fmtBuffer, parentField, prefix, suffix string, depth int) (err error) {
 	// message KeyValueList {
 	//   repeated KeyValue values = 1;
 	// }
@@ -700,7 +704,7 @@ func decodeKeyValueList(src []byte, fs *logstorage.Fields, fb *fmtBuffer, parent
 			if !ok {
 				return fmt.Errorf("cannot read KeyValue data")
 			}
-			if err := decodeKeyValueWithPrefixSuffix(data, fs, fb, parentField, prefix, suffix); err != nil {
+			if err := decodeKeyValueWithPrefixSuffix(data, fs, fb, parentField, prefix, suffix, depth); err != nil {
 				return fmt.Errorf("cannot decode KeyValue: %w", err)
 			}
 		}
