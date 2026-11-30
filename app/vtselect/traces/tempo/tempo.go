@@ -82,7 +82,7 @@ func RequestHandler(ctx context.Context, w http.ResponseWriter, r *http.Request)
 		tempoQueryDuration.UpdateDuration(startTime)
 		return true
 	} else if path == "/select/tempo/api/v2/traces/diff" {
-		http.Error(w, "trace diff is not supported", http.StatusNotFound)
+		http.Error(w, "trace diff support is unavailable as this feature is experimental", http.StatusNotFound)
 		return true
 	} else if strings.HasPrefix(path, "/select/tempo/api/v2/traces/") && len(path) > len("/select/tempo/api/v2/traces/") {
 		tempoQueryV2Requests.Inc()
