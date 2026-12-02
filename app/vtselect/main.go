@@ -241,6 +241,9 @@ func selectHandler(w http.ResponseWriter, r *http.Request, path string) bool {
 	defer decRequestConcurrency()
 
 	waitDuration := time.Since(startTime)
+
+	// The Jaeger and Tempo handlers read the path from r.URL.Path, so it must be normalized.
+	r.URL.Path = path
 	if strings.HasPrefix(path, "/select/jaeger/") {
 		// Jaeger HTTP APIs for distributed tracing.
 		// Could be used by Grafana Jaeger datasource, Jaeger UI, and more.
