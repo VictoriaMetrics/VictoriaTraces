@@ -67,6 +67,10 @@ func parsePipeAggregatorOnField(lex *lexer) (pipe, error) {
 	if err != nil {
 		return nil, err
 	}
+	// An empty quoted name would make pipeAggregatorOnField.String() panic.
+	if fieldFilter == "" {
+		return nil, fmt.Errorf("missing field name in %s()", aggregatorName)
+	}
 	pf := &pipeAggregatorOnField{
 		aggregatorName: aggregatorName,
 		fieldFilter:    fieldFilter,

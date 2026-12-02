@@ -1,6 +1,7 @@
 package traceql
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -166,4 +167,17 @@ func TestGetTraceDurationFilters(t *testing.T) {
 	f(`{(traceDuration="10ms" && c=d && c=d)}`, `* and c:=d and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration := 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
 	f(`{(traceDuration>10ms && c=d && c=d)}`, `* and c:=d and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :> 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
 	f(`{(traceDuration>=10ms && traceDuration<1s && c=d)}`, `* and * and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :>= 10000000 AND duration :< 1000000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
+}
+
+func TestParseQueryEmptyAggregatorField(t *testing.T) {
+	f := func(s string) {
+		t.Helper()
+		_, err := ParseQuery(s)
+		if err == nil || !strings.Contains(err.Error(), "missing field name in sum()") {
+			t.Fatalf("for %q: got %v; want missing field name in sum()", s, err)
+		}
+	}
+
+	f(`{} | sum("")`)
+	f(`{} | sum("") oops`)
 }
