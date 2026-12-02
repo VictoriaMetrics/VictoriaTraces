@@ -164,6 +164,52 @@ func TestFieldsToSpan(t *testing.T) {
 	f(fields, sp, "")
 }
 
+func TestFieldsToSpanNonContiguousEvents(t *testing.T) {
+	fields := []logstorage.Field{
+		{Name: otelpb.TraceIDField, Value: "1234567890"},
+		{Name: otelpb.SpanIDField, Value: "12345"},
+		{Name: otelpb.EventPrefix + otelpb.EventNameField + ":3", Value: "third"},
+		{Name: otelpb.EventPrefix + otelpb.EventTimeUnixNanoField + ":3", Value: "3000"},
+		{Name: otelpb.EventPrefix + otelpb.EventNameField + ":1", Value: "first"},
+		{Name: otelpb.EventPrefix + otelpb.EventTimeUnixNanoField + ":1", Value: "1000"},
+	}
+
+	sp, err := fieldsToSpan(fields)
+	if err != nil {
+		t.Fatalf("fieldsToSpan() error: %s", err)
+	}
+	want := []log{
+		{timestamp: 1, fields: []keyValue{{key: "event", vStr: "first"}}},
+		{timestamp: 3, fields: []keyValue{{key: "event", vStr: "third"}}},
+	}
+	if diff := cmp.Diff(want, sp.logs, cmp.AllowUnexported(log{}, keyValue{})); diff != "" {
+		t.Fatalf("unexpected logs (-want +got):\n%s", diff)
+	}
+}
+
+func TestFieldsToSpanNonContiguousLinks(t *testing.T) {
+	fields := []logstorage.Field{
+		{Name: otelpb.TraceIDField, Value: "1234567890"},
+		{Name: otelpb.SpanIDField, Value: "12345"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkTraceIDField + ":3", Value: "trace-3"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkSpanIDField + ":3", Value: "span-3"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkTraceIDField + ":1", Value: "trace-1"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkSpanIDField + ":1", Value: "span-1"},
+	}
+
+	sp, err := fieldsToSpan(fields)
+	if err != nil {
+		t.Fatalf("fieldsToSpan() error: %s", err)
+	}
+	want := []spanRef{
+		{traceID: "trace-1", spanID: "span-1", refType: "FOLLOWS_FROM"},
+		{traceID: "trace-3", spanID: "span-3", refType: "FOLLOWS_FROM"},
+	}
+	if diff := cmp.Diff(want, sp.references, cmp.AllowUnexported(spanRef{})); diff != "" {
+		t.Fatalf("unexpected references (-want +got):\n%s", diff)
+	}
+}
+
 func TestRemoveArrayIndex(t *testing.T) {
 	f := func(input, wantName, wantIdx string) {
 		t.Helper()
