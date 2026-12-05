@@ -24,6 +24,10 @@ type metricsQueryTranslation struct {
 	valueColumnLabelKey string
 	valueColumnLabels   map[string]string // LogsQL column alias → label value
 
+	// baseFilterHasPipes is true when baseFilter contains pipes (e.g. the join for traceDuration filters),
+	// so it cannot be extended with `AND <filter>`.
+	baseFilterHasPipes bool
+
 	// compare-specific fields (only set when isCompare=true)
 	baseFilter       string // LogsQL filter for base (outer filter)
 	compareFilter    string // LogsQL filter for selection (inner filter)
@@ -52,7 +56,9 @@ func translateMetricsQuery(traceQLStr string, timestamp int64) (*metricsQueryTra
 	baseFilterStr := `{resource_attr:service.name!=""} AND `
 
 	// Get the filter part in LogsQL format.
-	filterStr := q.Filter()
+	// traceDuration filters are not span filters: they are translated into a join with the trace ID index stream,
+	// the same way as for search queries.
+	filterStr := q.FilterWithTraceDurationJoin()
 	if filterStr == "*" || filterStr == "" {
 		filterStr = "*"
 	}
@@ -66,8 +72,9 @@ func translateMetricsQuery(traceQLStr string, timestamp int64) (*metricsQueryTra
 	}
 
 	result := &metricsQueryTranslation{
-		byFields:   vtByFields,
-		baseFilter: filterStr, // used by exemplar collection and compare queries
+		byFields:           vtByFields,
+		baseFilter:         filterStr, // used by exemplar collection and compare queries
+		baseFilterHasPipes: q.FilterWithTraceDurationJoin() != q.Filter(),
 	}
 
 	if funcName == "compare" && compareParams != nil {
@@ -101,6 +108,20 @@ func translateMetricsQuery(traceQLStr string, timestamp int64) (*metricsQueryTra
 		result.scaleDurationToSeconds = true
 	}
 	return result, nil
+}
+
+// selectionFilter returns the LogsQL filter for the compare() selection (base AND compare filter).
+func (t *metricsQueryTranslation) selectionFilter() string {
+	if t.compareFilter == "" || t.compareFilter == "*" {
+		return t.baseFilter
+	}
+	if t.baseFilter == "*" {
+		return t.compareFilter
+	}
+	if t.baseFilterHasPipes {
+		return t.baseFilter + " | filter " + t.compareFilter
+	}
+	return t.baseFilter + " AND " + t.compareFilter
 }
 
 // buildStatsQuery assembles a LogsQL stats query from filter, by-fields, and stats expression.
