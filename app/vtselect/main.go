@@ -240,7 +240,20 @@ func selectHandler(w http.ResponseWriter, r *http.Request, path string) bool {
 	}
 	defer decRequestConcurrency()
 
-	waitDuration := time.Since(startTime)
+	if *logSlowQueryDuration > 0 {
+		actualStartTime := time.Now()
+		defer func() {
+			d := time.Since(actualStartTime)
+			if d >= *logSlowQueryDuration {
+				remoteAddr := httpserver.GetQuotedRemoteAddr(r)
+				requestURI := httpserver.GetRequestURI(r)
+				logger.Warnf("slow query according to -search.logSlowQueryDuration=%s: remoteAddr=%s, duration=%.3f seconds; requestURI: %q",
+					*logSlowQueryDuration, remoteAddr, d.Seconds(), requestURI)
+				slowQueries.Inc()
+			}
+		}()
+	}
+
 	if strings.HasPrefix(path, "/select/jaeger/") {
 		// Jaeger HTTP APIs for distributed tracing.
 		// Could be used by Grafana Jaeger datasource, Jaeger UI, and more.
@@ -252,18 +265,6 @@ func selectHandler(w http.ResponseWriter, r *http.Request, path string) bool {
 	ok := processSelectRequest(ctxWithTimeout, w, r, path)
 	if !ok {
 		return false
-	}
-
-	// Log slow queries
-	if *logSlowQueryDuration > 0 {
-		d := time.Since(startTime)
-		if d >= *logSlowQueryDuration {
-			remoteAddr := httpserver.GetQuotedRemoteAddr(r)
-			requestURI := httpserver.GetRequestURI(r)
-			logger.Warnf("slow query according to -search.logSlowQueryDuration=%s: remoteAddr=%s, totalDuration=%.3f seconds, waitDuration=%.3f seconds; requestURI: %q",
-				*logSlowQueryDuration, remoteAddr, d.Seconds(), waitDuration.Seconds(), requestURI)
-			slowQueries.Inc()
-		}
 	}
 
 	logRequestErrorIfNeeded(ctxWithTimeout, w, r, startTime)
