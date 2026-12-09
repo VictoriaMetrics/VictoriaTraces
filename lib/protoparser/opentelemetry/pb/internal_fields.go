@@ -20,7 +20,7 @@ const (
 
 	// TraceIDShardCount is the number of shards for the span data streams.
 	// The total number of streams is roughly (service name × span name × TraceIDShardCount).
-	TraceIDShardCount = uint64(128)
+	TraceIDShardCount = uint64(1024)
 )
 
 var traceIDShardValues = func() []string {
