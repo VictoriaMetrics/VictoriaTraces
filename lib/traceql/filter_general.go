@@ -96,11 +96,6 @@ func SpanKindToName(code string) string {
 }
 
 func (fc *filterCommon) String() string {
-	// traceDuration must be treated as pipe
-	if fc.fieldName == "traceDuration" {
-		return "*"
-	}
-
 	// nestedSetParent<0 is Tempo's way to select root spans.
 	// Combine an empty parent_span_id check with trace_id:in(<subquery>) — the
 	// subquery pulls trace IDs from the trace ID index stream (one entry per
@@ -217,11 +212,4 @@ func quoteFieldNameIfNeeded(s string) string {
 
 func isStreamField(fieldName string) bool {
 	return streamFieldMap[fieldName]
-}
-
-func (fc *filterCommon) GetTraceDurationFilters() []*filterCommon {
-	if fc.fieldName == "traceDuration" {
-		return []*filterCommon{fc}
-	}
-	return nil
 }

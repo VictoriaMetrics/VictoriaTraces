@@ -93,7 +93,7 @@ func testProtobufJSONConsistency(tc *at.TestCase, sut1, sut2 at.VictoriaTracesWr
 		_ = json.Unmarshal([]byte(response1.LogLines[i]), &m1)
 		_ = json.Unmarshal([]byte(response1.LogLines[j]), &m2)
 
-		return m1["span_id"]+m1["trace_id_idx"] < m2["span_id"]+m2["trace_id_idx"]
+		return m1["trace_id"]+m1["span_id"] < m2["trace_id"]+m2["span_id"]
 	})
 	sort.Slice(response2.LogLines, func(i, j int) bool {
 		m1, m2 := make(map[string]string), make(map[string]string)
@@ -101,7 +101,7 @@ func testProtobufJSONConsistency(tc *at.TestCase, sut1, sut2 at.VictoriaTracesWr
 		_ = json.Unmarshal([]byte(response2.LogLines[i]), &m1)
 		_ = json.Unmarshal([]byte(response2.LogLines[j]), &m2)
 
-		return m1["span_id"]+m1["trace_id_idx"] < m2["span_id"]+m2["trace_id_idx"]
+		return m1["trace_id"]+m1["span_id"] < m2["trace_id"]+m2["span_id"]
 	})
 
 	// TODO: Fix redundant fields that introduced by JSON unmarshaling and default value of the OTLP struct.

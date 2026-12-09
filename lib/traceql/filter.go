@@ -28,5 +28,4 @@ type filter interface {
 
 	// ToLogsQLFilter() logsql
 
-	GetTraceDurationFilters() []*filterCommon
 }

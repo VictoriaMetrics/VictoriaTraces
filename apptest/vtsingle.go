@@ -49,12 +49,11 @@ func StartVtsingle(instance string, flags, env []string, cli *Client) (*Vtsingle
 	app, stderrExtracts, err := startApp(instance, "../../bin/victoria-traces-race", flags, &appOptions{
 		env: env,
 		defaultFlags: map[string]string{
-			"-storageDataPath":           fmt.Sprintf("%s/%s-%d", os.TempDir(), instance, time.Now().UnixNano()),
-			"-httpListenAddr":            "127.0.0.1:0",
-			"-otlpGRPCListenAddr":        "127.0.0.1:0",
-			"-otlpGRPC.tls":              "false",
-			"-insert.indexFlushInterval": "2s",
-			"-search.latencyOffset":      "2s",
+			"-storageDataPath":      fmt.Sprintf("%s/%s-%d", os.TempDir(), instance, time.Now().UnixNano()),
+			"-httpListenAddr":       "127.0.0.1:0",
+			"-otlpGRPCListenAddr":   "127.0.0.1:0",
+			"-otlpGRPC.tls":         "false",
+			"-search.latencyOffset": "2s",
 		},
 		extractREs: []*regexp.Regexp{
 			logsStorageDataPathRE,

@@ -53,7 +53,7 @@ func testOTLPIngestion(tc *at.TestCase, vtagent *at.Vtagent, vtsingles []at.Jaeg
 		vtagent.OTLPHTTPExportTraces(t, req, at.QueryOpts{})
 	}
 	// data will be flushed to remote storages after -remoteWrite.flushInterval (2s),
-	// and index will be created after -insert.indexFlushInterval (2s in integration test).
+	// and become searchable shortly after.
 	time.Sleep(5 * time.Second)
 
 	// verify that all the requests are batched into a single block per remote storage

@@ -1,6 +1,7 @@
 package traceql
 
 import (
+	"errors"
 	"testing"
 )
 
@@ -126,6 +127,13 @@ func TestParseQueryInvalid(t *testing.T) {
 		}
 	}
 
+	// traceDuration filter is not supported.
+	f(`{traceDuration>10ms}`)
+	f(`{traceDuration="10ms"}`)
+	f(`{(traceDuration=10ms && c=d)}`)
+	f(`{a=b || traceDuration>=10ms && traceDuration<1s}`)
+	f(`{span.foo="bar"} && {traceDuration>1s}`)
+
 	// Orphaned binary operators inside a filter — previously recursed forever.
 	f(`{&&}`)
 	f(`{||}`)
@@ -162,8 +170,11 @@ func TestGetTraceDurationFilters(t *testing.T) {
 	}
 
 	f(`{(a=b && c=d && c=d)}`, `a:=b and c:=d and c:=d`)
-	f(`{(traceDuration=10ms && c=d && c=d)}`, `* and c:=d and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration := 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
-	f(`{(traceDuration="10ms" && c=d && c=d)}`, `* and c:=d and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration := 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
-	f(`{(traceDuration>10ms && c=d && c=d)}`, `* and c:=d and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :> 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
-	f(`{(traceDuration>=10ms && traceDuration<1s && c=d)}`, `* and * and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :>= 10000000 AND duration :< 1000000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
+}
+
+func TestParseQueryTraceDurationUnsupported(t *testing.T) {
+	_, err := ParseQuery(`{span.foo="bar" && traceDuration>1s}`)
+	if !errors.Is(err, ErrUnsupportedFilter) {
+		t.Fatalf("expected ErrUnsupportedFilter, got %v", err)
+	}
 }

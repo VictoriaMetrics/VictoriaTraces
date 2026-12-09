@@ -94,11 +94,8 @@ var compareExcludedFields = map[string]bool{
 	otelpb.DroppedEventsCountField:     true,
 	otelpb.DroppedLinksCountField:      true,
 	otelpb.DurationField:               true,
-	// internal index fields
-	otelpb.TraceIDIndexStreamName:         true,
-	otelpb.TraceIDIndexFieldName:          true,
-	otelpb.TraceIDIndexStartTimeFieldName: true,
-	otelpb.TraceIDIndexEndTimeFieldName:   true,
+	// internal shard stream field
+	otelpb.TraceIDShardFieldName: true,
 	// service graph fields
 	otelpb.ServiceGraphStreamName:         true,
 	otelpb.ServiceGraphParentFieldName:    true,

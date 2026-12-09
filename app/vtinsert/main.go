@@ -10,7 +10,6 @@ import (
 	"github.com/VictoriaMetrics/VictoriaMetrics/lib/httpserver"
 	"github.com/VictoriaMetrics/VictoriaMetrics/lib/logger"
 
-	"github.com/VictoriaMetrics/VictoriaTraces/app/vtinsert/insertutil"
 	"github.com/VictoriaMetrics/VictoriaTraces/app/vtinsert/internalinsert"
 	"github.com/VictoriaMetrics/VictoriaTraces/app/vtinsert/nativeinsert"
 	"github.com/VictoriaMetrics/VictoriaTraces/app/vtinsert/nativeinsert/nativemultitenant"
@@ -31,8 +30,6 @@ func Init() {
 	if *otlpGRPCListenAddr != "" {
 		initGRPCServer()
 	}
-
-	insertutil.MustStartIndexWorker()
 }
 
 // Stop stops vtinsert
@@ -40,8 +37,6 @@ func Stop() {
 	if *otlpGRPCListenAddr != "" {
 		stopGRPCServer()
 	}
-
-	insertutil.MustStopIndexWorker()
 }
 
 // RequestHandler handles HTTP insert requests for VictoriaTraces

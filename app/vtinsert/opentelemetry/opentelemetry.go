@@ -15,7 +15,7 @@ import (
 var maxRequestSize = flagutil.NewBytes("opentelemetry.traces.maxRequestSize", 32*1024*1024, "The maximum size in bytes of a single OpenTelemetry trace export request.")
 
 var (
-	mandatoryStreamFields = []string{otelpb.ResourceAttrServiceName, otelpb.NameField}
+	mandatoryStreamFields = []string{otelpb.ResourceAttrServiceName, otelpb.NameField, otelpb.TraceIDShardFieldName}
 	msgFieldValue         = "-"
 )
 
@@ -118,6 +118,8 @@ func pushFieldsFromSpan(span *otelpb.Span, scopeCommonFields []logstorage.Field,
 	}
 	fields = append(fields,
 		logstorage.Field{Name: "_msg", Value: msgFieldValue},
+		// trace_id_shard is a stream field, which shards the span data streams by trace ID.
+		logstorage.Field{Name: otelpb.TraceIDShardFieldName, Value: otelpb.GetTraceIDShard(span.TraceID)},
 		// MUST: always place TraceIDField at the last. The Trace ID is required for data distribution.
 		// Placing it at the last position helps netinsert to find it easily, without adding extra field to
 		// *logstorage.InsertRow structure, which is required due to the sync between logstorage and VictoriaTraces.

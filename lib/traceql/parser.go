@@ -1,8 +1,8 @@
 package traceql
 
 import (
+	"errors"
 	"fmt"
-	"github.com/VictoriaMetrics/VictoriaLogs/lib/prefixfilter"
 	"math"
 	"slices"
 	"strconv"
@@ -10,7 +10,12 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/VictoriaMetrics/VictoriaLogs/lib/prefixfilter"
 )
+
+// ErrUnsupportedFilter is returned by ParseQuery when the query contains a filter that VictoriaTraces doesn't support.
+var ErrUnsupportedFilter = errors.New("unsupported filter")
 
 type Query struct {
 	f filter
@@ -24,20 +29,6 @@ type Query struct {
 // String returns string representation for q.
 func (q *Query) String() string {
 	s := q.f.String()
-
-	// merge trace duration filter if any
-	traceDurationFilters := q.f.GetTraceDurationFilters()
-	if len(traceDurationFilters) > 0 {
-		tFilterStr := " "
-		for _, tf := range traceDurationFilters {
-			v := tf.value
-			if duration, ok := tryParseDuration(v); ok {
-				v = strconv.FormatInt(duration, 10)
-			}
-			tFilterStr += fmt.Sprintf("AND duration :%s %s ", tf.op, v)
-		}
-		s += fmt.Sprintf(` | join by (trace_id) ({trace_id_idx_stream!=""} %s | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`, tFilterStr)
-	}
 
 	for _, p := range q.pipes {
 		s += " | " + p.String()
@@ -332,6 +323,11 @@ func parseFilterGeneric(lex *lexer, fieldName string) (filter, error) {
 	//		return nil, err
 	//	}
 	//}
+
+	// traceDuration requires the start and end time of the whole trace, which VictoriaTraces doesn't store.
+	if fieldName == "traceDuration" {
+		return nil, fmt.Errorf("%w: traceDuration filter is not supported", ErrUnsupportedFilter)
+	}
 
 	// Detect the filter.
 	switch {

@@ -557,6 +557,9 @@ func searchTraces(ctx context.Context, cp *tracecommon.CommonParams, traceQLStr 
 	// transform traceQL into LogsQL as filter. It should contain filter only without any pipe.
 	filterQuery, err := traceql.ParseQuery(traceQLStr)
 	if err != nil {
+		if errors.Is(err, traceql.ErrUnsupportedFilter) {
+			return nil, err
+		}
 		// Return empty results for malformed queries (e.g., "duration > " with no value)
 		// rather than erroring, since Grafana may send incomplete filters during user editing.
 		return nil, nil

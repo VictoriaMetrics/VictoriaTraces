@@ -398,6 +398,9 @@ func decodeSpan(src []byte, fs *logstorage.Fields, fb *fmtBuffer) (startTimeUnix
 		fs.Add(pb.EndTimeUnixNanoField, strconv.FormatUint(endTimeUnixNano, 10))
 	}
 	if traceID != "" {
+		// trace_id_shard is a stream field, which shards the span data streams by trace ID.
+		fs.Add(pb.TraceIDShardFieldName, pb.GetTraceIDShard(traceID))
+		// MUST: trace_id is always the last field. See pushFieldsFromSpan.
 		fs.Add(pb.TraceIDField, traceID)
 	}
 	return startTimeUnixNano, nil

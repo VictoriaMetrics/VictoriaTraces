@@ -4,15 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/VictoriaMetrics/VictoriaLogs/lib/logstorage"
-	"github.com/VictoriaMetrics/VictoriaMetrics/lib/logger"
-	"github.com/cespare/xxhash/v2"
 
 	"github.com/VictoriaMetrics/VictoriaTraces/app/vtselect/traces/tracecommon"
 	"github.com/VictoriaMetrics/VictoriaTraces/app/vtstorage"
@@ -91,23 +88,14 @@ func GetSpanNameList(ctx context.Context, cp *tracecommon.CommonParams, serviceN
 }
 
 // GetTrace returns all spans of a trace in []*Row format.
-// It searches in the index stream for start_time and end_time.
+// It searches the span data stream shard of the traceID for the time range of the trace.
 // If found:
-// - search for span in time range [start_time, end_time].
+// - search for spans in this time range.
 func GetTrace(ctx context.Context, cp *tracecommon.CommonParams, traceID string) ([]*tracecommon.Row, error) {
 	currentTime := time.Now()
 
-	// possible partition
-	// query: {trace_id_idx_stream="xx"} AND trace_id_idx:traceID
-	qStr := fmt.Sprintf(
-		`{%s="%d"} AND %s:=%q | stats min(_time) _time, min(%s) %s, max(%s) %s`,
-		otelpb.TraceIDIndexStreamName,
-		xxhash.Sum64String(traceID)%otelpb.TraceIDIndexPartitionCount,
-		otelpb.TraceIDIndexFieldName,
-		traceID,
-		otelpb.TraceIDIndexStartTimeFieldName, otelpb.TraceIDIndexStartTimeFieldName,
-		otelpb.TraceIDIndexEndTimeFieldName, otelpb.TraceIDIndexEndTimeFieldName,
-	)
+	// query: {trace_id_shard="xx"} AND trace_id:=traceID | stats min(_time), max(_time), min(start_time_unix_nano), max(end_time_unix_nano)
+	qStr := tracecommon.TraceTimeRangeQuery(traceID)
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, currentTime.UnixNano())
 	if err != nil {
 		return nil, fmt.Errorf("cannot unmarshal query=%q: %w", qStr, err)
@@ -123,7 +111,7 @@ func GetTrace(ctx context.Context, cp *tracecommon.CommonParams, traceID string)
 		return nil, fmt.Errorf("cannot find trace_id %q start time: %s", traceID, err)
 	}
 
-	// trace start time found, search in [trace start time, trace start time + *traceMaxDurationWindow] time range.
+	// trace time range found, search for all the spans in it.
 	return findSpansByTraceIDAndTime(ctx, cp, traceID, traceStartTime, traceEndTime)
 }
 
@@ -148,8 +136,8 @@ func GetTraceList(ctx context.Context, cp *tracecommon.CommonParams, param *Trac
 		return nil, nil, nil
 	}
 
-	// query 2: trace_id:in(traceID, traceID, ...)
-	qStr := fmt.Sprintf(otelpb.TraceIDField+":in(%s)", strings.Join(traceIDs, ","))
+	// query 2: {trace_id_shard in (...)} AND trace_id:in(traceID, traceID, ...)
+	qStr := fmt.Sprintf("%s AND %s:in(%s)", otelpb.TraceIDShardStreamFilter(traceIDs...), otelpb.TraceIDField, strings.Join(traceIDs, ","))
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, currentTime.UnixNano())
 	if err != nil {
 		return nil, nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
@@ -345,19 +333,12 @@ func findTraceIDsSplitTimeRange(ctx context.Context, q *logstorage.Query, cp *tr
 	return checkTraceIDList(traceIDList), time.Unix(0, maxStartTimeNs), nil
 }
 
-// findTraceIDTimeSplitTimeRange try to search from {trace_id_idx_stream="xx"} stream, which contains
-// the trace_id and start/end time of this trace. It returns the time range of the trace if found.
+// findTraceIDTimeSplitTimeRange searches the {trace_id_shard="xx"} span data streams for the given trace_id
+// step by step from now to the past. It returns the time range of the trace if found.
 //
-// If the span with this trace_id never reach VictoriaTraces, the index search will go through the whole time range within
+// If the span with this trace_id never reach VictoriaTraces, the search will go through the whole time range within
 // the retention period, and returns an ErrOutOfRetention.
 func findTraceIDTimeSplitTimeRange(ctx context.Context, q *logstorage.Query, cp *tracecommon.CommonParams) (time.Time, time.Time, error) {
-	var (
-		traceIDStartTimeStr, traceIDEndTimeStr string
-		// for compatible with old data
-		timeStr   string
-		valueLock sync.Mutex
-	)
-
 	ctxWithCancel, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -365,45 +346,7 @@ func findTraceIDTimeSplitTimeRange(ctx context.Context, q *logstorage.Query, cp 
 	qctx := cp.NewQueryContext(ctxWithCancel)
 	defer cp.UpdatePerQueryStatsMetrics()
 
-	writeBlock := func(_ uint, db *logstorage.DataBlock) {
-		rowsCount := db.RowsCount()
-		if rowsCount == 0 {
-			return
-		}
-
-		if rowsCount > 1 {
-			logger.Errorf("BUG: unexpected rowCount during trace ID index search. query: %s", q.String())
-		}
-
-		columns := db.GetColumns(false)
-		clonedColumnNames := make([]string, len(columns))
-		for i, c := range columns {
-			clonedColumnNames[i] = strings.Clone(c.Name)
-		}
-
-		// There should be only a few lines in result, so it's safe to lock the whole block.
-		valueLock.Lock()
-		defer valueLock.Unlock()
-
-		for _, c := range columns {
-			switch c.Name {
-			case "_time":
-				timeStr = c.Values[len(c.Values)-1]
-			case otelpb.TraceIDIndexStartTimeFieldName:
-				for _, v := range c.Values {
-					if traceIDStartTimeStr == "" || traceIDStartTimeStr > v {
-						traceIDStartTimeStr = strings.Clone(v)
-					}
-				}
-			case otelpb.TraceIDIndexEndTimeFieldName:
-				for _, v := range c.Values {
-					if traceIDEndTimeStr == "" || traceIDEndTimeStr < v {
-						traceIDEndTimeStr = strings.Clone(v)
-					}
-				}
-			}
-		}
-	}
+	var tr tracecommon.TraceTimeRange
 
 	currentTime := time.Now()
 	startTime := currentTime.Add(-*tracecommon.TraceSearchStep)
@@ -412,39 +355,27 @@ func findTraceIDTimeSplitTimeRange(ctx context.Context, q *logstorage.Query, cp 
 		qq := q.CloneWithTimeFilter(currentTime.UnixNano(), startTime.UnixNano(), endTime.UnixNano())
 		qctx = qctx.WithQuery(qq)
 
-		if err := vtstorage.RunQuery(qctx, writeBlock); err != nil {
+		if err := vtstorage.RunQuery(qctx, tr.WriteBlock); err != nil {
 			// this could be either a ErrOutOfRetention, or a real error.
 			return time.Time{}, time.Time{}, err
 		}
 
+		if tr.Found() {
+			traceStartTime, traceEndTime := tr.Result()
+			return traceStartTime, traceEndTime, nil
+		}
+
 		// no hit in this time range, continue with step.
-		if timeStr == "" {
-			endTime = startTime
-			startTime = startTime.Add(-*tracecommon.TraceSearchStep)
-			continue
-		}
-
-		// found result.
-		if traceIDStartTimeStr == "" || traceIDEndTimeStr == "" {
-			// this could be the old format index, which records trace ID and the approximate timestamp only.
-			// to transform this into new format (start time & end time), use [t-traceWindow, t+traceWindow].
-			// this code should be deprecated in the future.
-			timestamp, _ := time.Parse(time.RFC3339Nano, timeStr)
-			return timestamp.Add(-*tracecommon.TraceMaxDurationWindow), timestamp.Add(*tracecommon.TraceMaxDurationWindow), nil
-		}
-
-		traceIDStartTime, _ := strconv.ParseInt(traceIDStartTimeStr, 10, 64)
-		traceIDEndTime, _ := strconv.ParseInt(traceIDEndTimeStr, 10, 64)
-
-		return time.Unix(traceIDStartTime/int64(time.Second), traceIDStartTime%int64(time.Second)), time.Unix(traceIDEndTime/int64(time.Second), traceIDEndTime%int64(time.Second)), nil
+		endTime = startTime
+		startTime = startTime.Add(-*tracecommon.TraceSearchStep)
 	}
 	return time.Time{}, time.Time{}, vtstoragecommon.ErrOutOfRetention
 }
 
 // findSpansByTraceIDAndTime search for spans in given time range.
 func findSpansByTraceIDAndTime(ctx context.Context, cp *tracecommon.CommonParams, traceID string, startTime, endTime time.Time) ([]*tracecommon.Row, error) {
-	// query: trace_id:traceID
-	qStr := fmt.Sprintf(otelpb.TraceIDField+": %q", traceID)
+	// query: {trace_id_shard="xx"} AND trace_id:=traceID
+	qStr := fmt.Sprintf("%s AND %s:=%q", otelpb.TraceIDShardStreamFilter(traceID), otelpb.TraceIDField, traceID)
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, endTime.UnixNano())
 	if err != nil {
 		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
