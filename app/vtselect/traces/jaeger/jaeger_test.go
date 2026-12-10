@@ -42,7 +42,7 @@ func TestParseJaegerSpanKindRegexMultiple(t *testing.T) {
 	}
 
 	filter := got.Attributes["kind"]
-	if filter != "~^(2|3)$" && filter != "~^(3|2)$" {
+	if filter != "~^(2|3)$" {
 		t.Errorf("kind filter = %q; want codes 2 and 3", filter)
 	}
 }

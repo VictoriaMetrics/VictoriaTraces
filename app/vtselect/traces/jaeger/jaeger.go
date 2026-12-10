@@ -388,6 +388,7 @@ func parseJaegerTraceQueryParam(_ context.Context, r *http.Request) (*query.Trac
 							codes = append(codes, code)
 						}
 					}
+					sort.Strings(codes)
 					if len(codes) == 0 {
 						//nothing to match
 						v = "~a^"
