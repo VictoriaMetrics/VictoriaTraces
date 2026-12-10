@@ -12,7 +12,7 @@ The following `tip` changes can be tested by building VictoriaTraces components 
 
 ## tip
 
-* BUGFIX: Jaeger API: fix regex searches for `span.kind` tags, such as `span.kind=~server`, so they return matching traces.
+* BUGFIX: [Jaeger API](https://docs.victoriametrics.com/victoriatraces/querying/#jaeger-http-api): fix regex searches for `span.kind` tags, such as `span.kind=~server`, so they return matching traces.
 
 * FEATURE: [vmui](https://docs.victoriametrics.com/victoriatraces/querying/#web-ui): add the `Volume by service` chart to the Trace Explorer page. It shows the number of spans over time for the top 20 services, so ingestion spikes and the traffic split across services are visible. See [this issue #263](https://github.com/VictoriaMetrics/VictoriaTraces/issues/263).
 
