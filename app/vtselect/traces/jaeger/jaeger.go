@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -374,7 +375,30 @@ func parseJaegerTraceQueryParam(_ context.Context, r *http.Request) (*query.Trac
 			case "error":
 				v = errorStatusCodeMap[v]
 			case "span.kind":
-				v = spanKindMap[v]
+				if strings.HasPrefix(v, "~") {
+					pattern, err := regexp.Compile(v[1:])
+					if err != nil {
+						return nil, fmt.Errorf("invalid span.kind regex  %q: %w", v, err)
+					}
+					var codes []string
+					for name, code := range spanKindMap {
+						//Check if the span kind name matches with regex
+						if pattern.MatchString(name) {
+							// Add the code if the span kind matches the regex.
+							codes = append(codes, code)
+						}
+					}
+					if len(codes) == 0 {
+						//nothing to match
+						v = "~a^"
+
+					} else {
+						v = "~^(" + strings.Join(codes, "|") + ")$"
+					}
+
+				} else {
+					v = spanKindMap[v]
+				}
 			}
 			attributesFilter[field] = v
 		} else if strings.HasPrefix(k, otelpb.InstrumentationScopeAttrPrefix) || strings.HasPrefix(k, otelpb.ResourceAttrPrefix) {
