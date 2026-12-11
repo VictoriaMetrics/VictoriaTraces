@@ -214,6 +214,7 @@ func parsePipeCompare(lex *lexer) (pipe, error) {
 	}
 	lex.nextToken()
 
+	filterStart := len(lex.sOrig) - len(lex.s) - len(lex.rawToken)
 	// Parse the inner selection filter — capture raw tokens until we hit "," or ")" at depth 0.
 	var filterTokens []string
 	depth := 0
@@ -236,8 +237,11 @@ func parsePipeCompare(lex *lexer) (pipe, error) {
 		lex.nextToken()
 	}
 
+	filterEnd := len(lex.sOrig) - len(lex.s) - len(lex.rawToken)
 	// Parse the captured filter text.
-	filterText := strings.Join(filterTokens, " ")
+	// filterText := strings.Join(filterTokens, " ")
+	filterText := strings.TrimSpace(lex.sOrig[filterStart:filterEnd])
+
 	var f filter
 	if filterText != "" {
 		parsedQ, parseErr := ParseQuery(filterText)

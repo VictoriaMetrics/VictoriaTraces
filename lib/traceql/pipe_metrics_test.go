@@ -302,3 +302,30 @@ func TestFieldMappingRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePipeCompare(t *testing.T) {
+	f := func(input, expected string) {
+		t.Helper()
+		q, err := ParseQuery(input)
+		if err != nil {
+			t.Fatalf("cannot parse %q: %s", input, err)
+		}
+		if !q.IsMetricsQuery() {
+			t.Fatalf("expected metrics query for %q", input)
+		}
+		_, _, _, compare, _, err := q.MetricsComponents()
+		if err != nil {
+			t.Fatalf("Unexpected err: %s", err)
+		}
+
+		if compare.Filter != expected {
+			t.Fatalf("Unexpected filter for %q,got %q,want %q", input, compare.Filter, expected)
+		}
+	}
+
+	f(`{} | compare({span.user-agent = "curl"})`, `"span_attr:user-agent":=curl`)
+	f(`{} | compare({span.k8s/name = "a"})`, `"span_attr:k8s/name":=a`)
+	f(`{} | compare({span.n > -5})`, `"span_attr:n":>"-5"`)
+	f(`{} | compare({span.user-agent = "curl"},5)`, `"span_attr:user-agent":=curl`)
+	f(`{} | compare({span.user-agent = "curl" && status = error})`, `"span_attr:user-agent":=curl and status_code:=2`)
+}
