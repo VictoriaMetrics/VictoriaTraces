@@ -225,12 +225,12 @@ func processSearchRequest(ctx context.Context, w http.ResponseWriter, r *http.Re
 func getTraceByID(ctx context.Context, cp *tracecommon.CommonParams, traceID string, start, end time.Time) ([]*otelpb.ResourceSpans, error) {
 	rows, err := GetTrace(ctx, cp, traceID, start, end)
 	if err != nil {
-		return nil, fmt.Errorf("cannot get traces list: %s", err)
+		return nil, fmt.Errorf("cannot get traces list: %w", err)
 	}
 
 	resourceSpans, err := rowsToResourceSpans(rows)
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse rows into resource spans: %s", err)
+		return nil, fmt.Errorf("cannot parse rows into resource spans: %w", err)
 	}
 
 	return resourceSpans, nil
@@ -428,14 +428,14 @@ func searchTags(ctx context.Context, cp *tracecommon.CommonParams, traceQLStr st
 
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, time.Now().UnixNano())
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	q.AddTimeFilter(start, end)
 	q.AddPipeOffsetLimit(0, uint64(pipeLimit))
 
 	fieldNames, err := singleFieldQueryHelper(ctx, q, cp, pipeLimit)
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 
 	result := &searchTagResult{
@@ -499,7 +499,7 @@ func searchTagValues(ctx context.Context, cp *tracecommon.CommonParams, traceQLS
 
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, time.Now().UnixNano())
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	q.AddTimeFilter(start, end)
 	q.AddPipeOffsetLimit(0, uint64(limit))
