@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"net"
 	"net/http"
 	"os"
 	"testing"
@@ -21,8 +22,17 @@ func TestSingleQueryUnavailableStorageNode(t *testing.T) {
 	tc := at.NewTestCase(t)
 	defer tc.Stop()
 
-	// Nothing listens at port 1, so every request to the storage node fails to connect.
-	sut := tc.MustStartVtselect("vtselect", []string{"127.0.0.1:1"}, nil)
+	// Reserve a free port and close the listener, so every request to the storage node fails to connect.
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("cannot reserve a port for the unavailable storage node: %s", err)
+	}
+	storageNode := ln.Addr().String()
+	if err := ln.Close(); err != nil {
+		t.Fatalf("cannot close the listener at %s: %s", storageNode, err)
+	}
+
+	sut := tc.MustStartVtselect("vtselect", []string{storageNode}, nil)
 	cli := tc.Client()
 	baseURL := "http://" + sut.HTTPAddr()
 
