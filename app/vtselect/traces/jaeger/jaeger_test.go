@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// Check a regex with a single span kind.
-// Example: ~server -> ~^(2)$
+// Check that regex filters for span.kind and error map to their stored codes.
 func TestParseJaegerSpanKindRegex(t *testing.T) {
 	params := url.Values{}
 	params.Set("service", "local-smoke-test")
