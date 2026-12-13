@@ -9,7 +9,7 @@ import (
 
 // Check a regex with a single span kind.
 // Example: ~server -> ~^(2)$
-func TestParseJaegerRegexTags(t *testing.T) {
+func TestParseJaegerSpanKindRegex(t *testing.T) {
 	params := url.Values{}
 	params.Set("service", "local-smoke-test")
 	params.Set("tags", `{"span.kind":"~server","error":"~tr.*"}`)
