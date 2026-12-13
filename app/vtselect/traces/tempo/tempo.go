@@ -435,7 +435,7 @@ func searchTags(ctx context.Context, cp *tracecommon.CommonParams, traceQLStr st
 
 	fieldNames, err := singleFieldQueryHelper(ctx, q, cp, pipeLimit)
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot execute query [%s]: %s", qStr, err)
 	}
 
 	result := &searchTagResult{
