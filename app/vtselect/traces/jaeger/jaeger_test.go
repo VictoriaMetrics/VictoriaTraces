@@ -9,10 +9,10 @@ import (
 
 // Check a regex with a single span kind.
 // Example: ~server -> ~^(2)$
-func TestParseJaegerSpanKindRegex(t *testing.T) {
+func TestParseJaegerRegexTags(t *testing.T) {
 	params := url.Values{}
 	params.Set("service", "local-smoke-test")
-	params.Set("tags", `{"span.kind":"~server"}`)
+	params.Set("tags", `{"span.kind":"~server","error":"~tr.*"}`)
 	req := httptest.NewRequest("GET", "/?"+params.Encode(), nil)
 
 	got, err := parseJaegerTraceQueryParam(context.Background(), req)
@@ -22,7 +22,10 @@ func TestParseJaegerSpanKindRegex(t *testing.T) {
 
 	if got.Attributes["kind"] != "~^(2)$" {
 		t.Errorf("kind filter = %q; want %q", got.Attributes["kind"], "~^(2)$")
+	}
 
+	if filter := got.Attributes["status_code"]; filter != "~^(2)$" {
+		t.Errorf("error filter = %q; want %q", filter, "~^(2)$")
 	}
 
 }
