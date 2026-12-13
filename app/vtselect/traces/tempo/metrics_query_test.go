@@ -53,6 +53,10 @@ func TestTranslateMetricsQueryFull(t *testing.T) {
 	f(`{status = error || duration > 5s} || duration > 10s | count_over_time()`,
 		`{resource_attr:service.name!=""} AND ((status_code:=2 or duration:>5000000000) or duration:>10000000000) | stats count() as value`)
 
+	// traceDuration filter must join with the trace ID index, as search does
+	f(`{traceDuration > 10ms} | count_over_time()`,
+		`{resource_attr:service.name!=""} AND * | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :> 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner | stats count() as value`)
+
 	// Name filter
 	f(`{name = "http_request"} | rate()`, `{resource_attr:service.name!=""} AND {name=http_request} | stats rate() as value`)
 
@@ -217,6 +221,19 @@ func TestTranslateMetricsQueryCompare(t *testing.T) {
 	}
 	if tr.topN != 5 {
 		t.Fatalf("expected topN=5; got %d", tr.topN)
+	}
+
+	// Compare with traceDuration in the base filter: the selection filter must stay valid LogsQL
+	tr, err = translateMetricsQuery(`{traceDuration > 10ms} | compare({status = error}, 10)`, ts)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	if !strings.Contains(tr.baseFilter, "trace_id_idx_stream") {
+		t.Fatalf("expected join with trace ID index in baseFilter; got %q", tr.baseFilter)
+	}
+	selFilter := tr.selectionFilter()
+	if _, err := logstorage.ParseQueryAtTimestamp(selFilter+" | facets 10", ts); err != nil {
+		t.Fatalf("selection filter does not parse: %q: %s", selFilter, err)
 	}
 
 	// Full 4-arg form with timestamps

@@ -156,15 +156,7 @@ func compareCandidateScore(hitsBaseline, hitsSelection uint64, coverageShift flo
 // pipe returns top values per field for ALL attributes in one go, replacing what
 // used to be a 32-query fan-out (16 attrs × 2 windows).
 func executeCompareQuery(ctx context.Context, cp *tracecommon.CommonParams, t *metricsQueryTranslation, params *metricsQueryRangeParam) ([]tempoMetricsSeries, error) {
-	// Build the selection filter (base AND compare filter).
-	selFilter := t.baseFilter
-	if t.compareFilter != "" && t.compareFilter != "*" {
-		if selFilter == "*" {
-			selFilter = t.compareFilter
-		} else {
-			selFilter = selFilter + " AND " + t.compareFilter
-		}
-	}
+	selFilter := t.selectionFilter()
 
 	// Determine selection time range.
 	selStartNs := params.start.UnixNano()
