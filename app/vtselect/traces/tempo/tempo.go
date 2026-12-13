@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/valyala/bytebufferpool"
@@ -529,12 +530,16 @@ func searchTagValues(ctx context.Context, cp *tracecommon.CommonParams, traceQLS
 // it's useful for queries looking for `field_name`s or `field_value`s.
 func singleFieldQueryHelper(ctx context.Context, q *logstorage.Query, cp *tracecommon.CommonParams, limit int) ([]string, error) {
 	resultList := make([]string, 0, limit)
+	// writeBlock is called concurrently by query workers.
+	var resultListLock sync.Mutex
 	writeBlock := func(_ uint, db *logstorage.DataBlock) {
 		columns := db.GetColumns(false)
 		if len(columns) != 1 {
 			logger.Panicf("BUG: unexpected column(s) returned for singleFieldQueryHelper: %v", columns)
 		}
 
+		resultListLock.Lock()
+		defer resultListLock.Unlock()
 		for _, v := range columns[0].Values {
 			if v != "" {
 				resultList = append(resultList, strings.Clone(v))
