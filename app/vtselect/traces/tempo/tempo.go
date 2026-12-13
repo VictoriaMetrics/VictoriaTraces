@@ -8,13 +8,13 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/valyala/bytebufferpool"
 
 	"github.com/VictoriaMetrics/VictoriaLogs/lib/logstorage"
 	"github.com/VictoriaMetrics/VictoriaMetrics/lib/httpserver"
-	"github.com/VictoriaMetrics/VictoriaMetrics/lib/logger"
 	"github.com/VictoriaMetrics/VictoriaMetrics/lib/timeutil"
 	"github.com/VictoriaMetrics/metrics"
 
@@ -529,10 +529,13 @@ func searchTagValues(ctx context.Context, cp *tracecommon.CommonParams, traceQLS
 // it's useful for queries looking for `field_name`s or `field_value`s.
 func singleFieldQueryHelper(ctx context.Context, q *logstorage.Query, cp *tracecommon.CommonParams, limit int) ([]string, error) {
 	resultList := make([]string, 0, limit)
+	// unexpected columns may be returned for user-provided names, e.g. a wildcard tag name `*`.
+	var badColumns atomic.Bool
 	writeBlock := func(_ uint, db *logstorage.DataBlock) {
 		columns := db.GetColumns(false)
 		if len(columns) != 1 {
-			logger.Panicf("BUG: unexpected column(s) returned for singleFieldQueryHelper: %v", columns)
+			badColumns.Store(true)
+			return
 		}
 
 		for _, v := range columns[0].Values {
@@ -548,6 +551,9 @@ func singleFieldQueryHelper(ctx context.Context, q *logstorage.Query, cp *tracec
 
 	if err := vtstorage.RunQuery(qctx, writeBlock); err != nil {
 		return nil, err
+	}
+	if badColumns.Load() {
+		return nil, fmt.Errorf("unexpected columns returned by query [%s]", q)
 	}
 
 	return resultList, nil
