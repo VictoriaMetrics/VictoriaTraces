@@ -51,35 +51,36 @@ func TestSingleJaegerDurationBounds(t *testing.T) {
 	sut := tc.MustStartDefaultVtsingle()
 
 	req, _ := getDefaultIngestRequestAndAssertFunc(tc, sut)
-	span := req.ResourceSpans[0].ScopeSpans[0].Spans[0]                                //Get the span
-	span.EndTimeUnixNano = span.StartTimeUnixNano + uint64(spanDuration.Nanoseconds()) //Modify tthe span duration to 50ms
-	sut.OTLPHTTPExportTraces(t, req, at.QueryOpts{})                                   //Send the span to victoria Traces -> like the curl request but in golang
-	sut.ForceFlush(t)                                                                  //flush the data
+	span := req.ResourceSpans[0].ScopeSpans[0].Spans[0]                                
+	span.EndTimeUnixNano = span.StartTimeUnixNano + uint64(spanDuration.Nanoseconds()) 
+	sut.OTLPHTTPExportTraces(t, req, at.QueryOpts{})                                   
+	sut.ForceFlush(t)                                                                
 
-	params := at.JaegerQueryParam{} //create the search parameters for the jaeger query
+	params := at.JaegerQueryParam{} 
 	params.ServiceName = "testKeyIngestQueryService"
 	checkTrace := func(message string) {
-		tc.Assert(&at.AssertOptions{ //Assert check with actualResult to expectedResult
+		tc.Assert(&at.AssertOptions{
 			Msg: message,
 			Got: func() any {
 				result := sut.JaegerAPITraces(t, params, at.QueryOpts{})
-				var ids []string //create a slice to store the trace ids
+				var ids []string 
 				for _, trace := range result.Data {
-					ids = append(ids, trace.TraceID) //example- ids=[string]{"abc"}
+					ids = append(ids, trace.TraceID) 
 				}
 				return ids
 			},
-			Want:    []string{span.TraceID}, //expected result is the trace id of the span we sent to victoria traces
-			Retries: 50,                     //retry it for 50 second if cuz the span may take moments to be indexed and available for query
+			Want:    []string{span.TraceID}, 
+			Retries: 50, // A newly ingested span can take a moment to appear in search results.
 		})
 	}
 
-	params.DurationMin = spanDuration                           //It is defined in JaegerQueryParam struct as a time.Duration type in line 59
-	checkTrace("minDuration=50ms should include the 50ms span") //Now run the program and check if the span is included in the result with minDuration=50ms
-
+	params.DurationMin = spanDuration                         
+	checkTrace("minDuration=50ms should include the 50ms span") 
+	// Clear the minimum so this request tests the maximum on its own.
 	params.DurationMin = 0
 	params.DurationMax = spanDuration
-	checkTrace("maxDuration=50ms should include the 50ms span") //Same as line 78 but this time with maxDuration=50ms
+	checkTrace("maxDuration=50ms should include the 50ms span")
+
 }
 
 // TestSingleOTLPgRPCIngestionJaegerQuery test data ingestion of OTLP/gRPC Export method which provided by vt-single,
