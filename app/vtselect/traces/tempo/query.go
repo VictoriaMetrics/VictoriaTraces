@@ -57,7 +57,7 @@ func GetTraceList(ctx context.Context, cp *tracecommon.CommonParams, filterQuery
 	qStr := `{resource_attr:service.name!=""} AND (` + filterQuery.FilterString() + ` OR parent_span_id:="") AND ` + otelpb.TraceIDField + `:in(` + strings.Join(traceIDs, ",") + `)`
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, currentTime.UnixNano())
 	if err != nil {
-		return nil, nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 
 	// adjust start time and end time with max duration window to make sure all spans are included.
@@ -125,7 +125,7 @@ func getTraceIDList(ctx context.Context, cp *tracecommon.CommonParams, filterQue
 
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, end.UnixNano())
 	if err != nil {
-		return nil, time.Time{}, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, time.Time{}, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	q.AddPipeOffsetLimit(0, uint64(limit))
 
@@ -173,7 +173,7 @@ func GetTrace(ctx context.Context, cp *tracecommon.CommonParams, traceID string,
 	}
 	if err != nil {
 		// something wrong when trying to find the trace_id's start and end time.
-		return nil, fmt.Errorf("cannot find trace_id %q start time: %s", traceID, err)
+		return nil, fmt.Errorf("cannot find trace_id %q start time: %w", traceID, err)
 	}
 
 	// trace start time found, search in [trace start time, trace start time + *traceMaxDurationWindow] time range.
@@ -374,7 +374,7 @@ func findSpansByTraceIDAndTime(ctx context.Context, cp *tracecommon.CommonParams
 	qStr := fmt.Sprintf(otelpb.TraceIDField+": %q", traceID)
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, endTime.UnixNano())
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	ctxWithCancel, cancel := context.WithCancel(ctx)
 	cp.Query = q
