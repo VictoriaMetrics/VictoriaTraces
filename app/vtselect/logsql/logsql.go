@@ -1804,23 +1804,32 @@ func getBoolFromRequest(dst *bool, r *http.Request, argName string) error {
 }
 
 func getStringSliceFromRequest(r *http.Request, argName string) ([]string, error) {
-	s := r.FormValue(argName)
-	if s == "" {
-		return nil, nil
+	if err := r.ParseForm(); err != nil {
+		return nil, fmt.Errorf("cannot parse form: %w", err)
 	}
 
-	if strings.HasPrefix(s, "[") {
-		// Parse as a JSON array of strings.
-		var a []string
-		if err := json.Unmarshal([]byte(s), &a); err != nil {
-			return nil, fmt.Errorf("cannot unmarshal JSON array from %s=%q: %w", argName, s, err)
+	var res []string
+	for _, s := range r.Form[argName] {
+		if s == "" {
+			continue
 		}
-		return a, nil
+
+		if strings.HasPrefix(s, "[") {
+			// Parse as a JSON array of strings.
+			var a []string
+			if err := json.Unmarshal([]byte(s), &a); err != nil {
+				return nil, fmt.Errorf("cannot unmarshal JSON array from %s=%q: %w", argName, s, err)
+			}
+			res = append(res, a...)
+			continue
+		}
+
+		// Parse as a comma-separated list of strings
+		a := strings.Split(s, ",")
+		res = append(res, a...)
 	}
 
-	// Parse as a comma-separated list of strings
-	a := strings.Split(s, ",")
-	return a, nil
+	return res, nil
 }
 
 func (ca *commonArgs) writeResponseHeaders(h http.Header, startTime time.Time) {

@@ -1,6 +1,10 @@
 package logsql
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -100,4 +104,50 @@ func TestParseExtraStreamFilters_Failure(t *testing.T) {
 
 	// excess pipe
 	f(`foo | count()`)
+}
+
+func TestGetStringSliceFromRequest_Success(t *testing.T) {
+	f := func(method, target, body string, resultExpected []string) {
+		t.Helper()
+
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		if body != "" {
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		result, err := getStringSliceFromRequest(r, "hidden_fields_filters")
+		if err != nil {
+			t.Fatalf("unexpected error in getStringSliceFromRequest: %s", err)
+		}
+		if !reflect.DeepEqual(result, resultExpected) {
+			t.Fatalf("unexpected result\ngot\n%v\nwant\n%v", result, resultExpected)
+		}
+	}
+
+	f(http.MethodGet, "/select/logsql/query?query=*", "", nil)
+	f(http.MethodGet, "/select/logsql/query?hidden_fields_filters=", "", nil)
+	f(http.MethodGet, "/select/logsql/query?hidden_fields_filters=a,b", "", []string{"a", "b"})
+	f(http.MethodGet, `/select/logsql/query?hidden_fields_filters=["a","b"]`, "", []string{"a", "b"})
+	f(http.MethodGet, `/select/logsql/query?hidden_fields_filters=a,b&hidden_fields_filters=["c","d"]`, "", []string{"a", "b", "c", "d"})
+
+	// POST form body must not override or drop query args added by vmauth.
+	f(http.MethodPost, "/select/logsql/query?hidden_fields_filters=span_attr:secret_attr", "hidden_fields_filters=", []string{"span_attr:secret_attr"})
+	f(http.MethodPost, "/select/logsql/query?hidden_fields_filters=span_attr:secret_attr", "hidden_fields_filters=span_attr:client_attr", []string{"span_attr:client_attr", "span_attr:secret_attr"})
+}
+
+func TestGetStringSliceFromRequest_Failure(t *testing.T) {
+	f := func(method, target, body string) {
+		t.Helper()
+
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		if body != "" {
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		_, err := getStringSliceFromRequest(r, "hidden_fields_filters")
+		if err == nil {
+			t.Fatalf("expecting non-nil error")
+		}
+	}
+
+	f(http.MethodGet, "/select/logsql/query?hidden_fields_filters=[invalid", "")
+	f(http.MethodPost, "/select/logsql/query?hidden_fields_filters=span_attr:secret_attr", "hidden_fields_filters=[invalid")
 }
