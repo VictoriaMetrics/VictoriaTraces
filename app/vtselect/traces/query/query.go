@@ -41,7 +41,7 @@ func GetServiceNameList(ctx context.Context, cp *tracecommon.CommonParams) ([]st
 	qStr := `{resource_attr:service.name!=""}`
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, currentTime.UnixNano())
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	q.AddTimeFilter(currentTime.Add(-*tracecommon.TraceStreamFieldsLookbehind).UnixNano(), currentTime.UnixNano())
 
@@ -51,7 +51,7 @@ func GetServiceNameList(ctx context.Context, cp *tracecommon.CommonParams) ([]st
 
 	serviceHits, err := vtstorage.GetStreamFieldValues(qctx, otelpb.ResourceAttrServiceName, "", uint64(*tracecommon.TraceMaxTags))
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 
 	serviceList := make([]string, 0, len(serviceHits))
@@ -70,7 +70,7 @@ func GetSpanNameList(ctx context.Context, cp *tracecommon.CommonParams, serviceN
 	qStr := fmt.Sprintf("_stream:{%s=%q}", otelpb.ResourceAttrServiceName, serviceName)
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, currentTime.Unix())
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	q.AddTimeFilter(currentTime.Add(-*tracecommon.TraceStreamFieldsLookbehind).UnixNano(), currentTime.UnixNano())
 
@@ -80,7 +80,7 @@ func GetSpanNameList(ctx context.Context, cp *tracecommon.CommonParams, serviceN
 
 	spanNameHits, err := vtstorage.GetStreamFieldValues(qctx, otelpb.NameField, "", uint64(*tracecommon.TraceMaxTags))
 	if err != nil {
-		return nil, fmt.Errorf("get span name hits error: %s", err)
+		return nil, fmt.Errorf("get span name hits error: %w", err)
 	}
 
 	spanNameList := make([]string, 0, len(spanNameHits))
@@ -120,7 +120,7 @@ func GetTrace(ctx context.Context, cp *tracecommon.CommonParams, traceID string)
 	}
 	if err != nil {
 		// something wrong when trying to find the trace_id's start and end time.
-		return nil, fmt.Errorf("cannot find trace_id %q start time: %s", traceID, err)
+		return nil, fmt.Errorf("cannot find trace_id %q start time: %w", traceID, err)
 	}
 
 	// trace start time found, search in [trace start time, trace start time + *traceMaxDurationWindow] time range.
@@ -152,7 +152,7 @@ func GetTraceList(ctx context.Context, cp *tracecommon.CommonParams, param *Trac
 	qStr := fmt.Sprintf(otelpb.TraceIDField+":in(%s)", strings.Join(traceIDs, ","))
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, currentTime.UnixNano())
 	if err != nil {
-		return nil, nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 
 	// adjust start time and end time with max duration window to make sure all spans are included.
@@ -247,7 +247,7 @@ func getTraceIDList(ctx context.Context, cp *tracecommon.CommonParams, param *Tr
 
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, currentTime.UnixNano())
 	if err != nil {
-		return nil, time.Time{}, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, time.Time{}, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	q.AddPipeOffsetLimit(0, uint64(param.Limit))
 
@@ -447,7 +447,7 @@ func findSpansByTraceIDAndTime(ctx context.Context, cp *tracecommon.CommonParams
 	qStr := fmt.Sprintf(otelpb.TraceIDField+": %q", traceID)
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, endTime.UnixNano())
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	ctxWithCancel, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -547,7 +547,7 @@ func GetServiceGraphList(ctx context.Context, cp *tracecommon.CommonParams, para
 	endTime := param.EndTs.UnixNano()
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, endTime)
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	q.AddTimeFilter(startTime, endTime)
 
@@ -646,7 +646,7 @@ func GetServiceGraphTimeRange(ctx context.Context, tenantID logstorage.TenantID,
 
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, endTime.UnixNano())
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", qStr, err)
 	}
 	q.AddTimeFilter(startTime.UnixNano(), endTime.UnixNano())
 	q.AddPipeOffsetLimit(0, limit)
@@ -691,7 +691,7 @@ func GetServiceGraphTimeRange(ctx context.Context, tenantID logstorage.TenantID,
 	}
 
 	if err = vtstorage.RunQuery(qctx, writeBlock); err != nil {
-		return nil, fmt.Errorf("cannot execute query [%s]: %s", qStr, err)
+		return nil, fmt.Errorf("cannot execute query [%s]: %w", qStr, err)
 	}
 
 	return rows, nil

@@ -547,13 +547,13 @@ func makeCompareSeriesTotals(metaType, attrName string, total uint64, timestampM
 func executeStatsQuery(ctx context.Context, cp *tracecommon.CommonParams, logsQLStr string, byFields []string, params *metricsQueryRangeParam, valueScale float64, valueColumnLabelKey string, valueColumnLabels map[string]string) ([]tempoMetricsSeries, error) {
 	q, err := logstorage.ParseQueryAtTimestamp(logsQLStr, params.end.UnixNano())
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse query [%s]: %s", logsQLStr, err)
+		return nil, fmt.Errorf("cannot parse query [%s]: %w", logsQLStr, err)
 	}
 	q.AddTimeFilter(params.start.UnixNano(), params.end.UnixNano())
 
 	labelFields, err := q.GetStatsLabelsAddGroupingByTime(params.step, 0)
 	if err != nil {
-		return nil, fmt.Errorf("cannot prepare stats query: %s", err)
+		return nil, fmt.Errorf("cannot prepare stats query: %w", err)
 	}
 
 	m := make(map[string]*metricsStatsSeries)
@@ -677,7 +677,7 @@ func executeStatsQuery(ctx context.Context, cp *tracecommon.CommonParams, logsQL
 	defer cpCopy.UpdatePerQueryStatsMetrics()
 
 	if err := vtstorage.RunQuery(qctx, writeBlock); err != nil {
-		return nil, fmt.Errorf("cannot execute query [%s]: %s", logsQLStr, err)
+		return nil, fmt.Errorf("cannot execute query [%s]: %w", logsQLStr, err)
 	}
 
 	rows := make([]*metricsStatsSeries, 0, len(m))
@@ -715,7 +715,7 @@ func parseMetricsQueryRangeParams(r *http.Request) (*metricsQueryRangeParam, err
 	if since != "" {
 		d, err := time.ParseDuration(since)
 		if err != nil {
-			return nil, fmt.Errorf("cannot parse 'since': %s", err)
+			return nil, fmt.Errorf("cannot parse 'since': %w", err)
 		}
 		p.start = p.end.Add(-d)
 	}
@@ -746,7 +746,7 @@ func parseMetricsQueryRangeParams(r *http.Request) (*metricsQueryRangeParam, err
 	if stepStr != "" {
 		d, err := time.ParseDuration(stepStr)
 		if err != nil {
-			return nil, fmt.Errorf("cannot parse 'step': %s", err)
+			return nil, fmt.Errorf("cannot parse 'step': %w", err)
 		}
 		p.step = d.Nanoseconds()
 	}
