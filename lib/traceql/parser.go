@@ -23,6 +23,20 @@ type Query struct {
 
 // String returns string representation for q.
 func (q *Query) String() string {
+	s := q.FilterWithTraceDurationJoin()
+
+	for _, p := range q.pipes {
+		s += " | " + p.String()
+	}
+
+	return s
+}
+
+// FilterWithTraceDurationJoin returns the filter expression string (in LogsQL format)
+// together with the join against the trace ID index stream for traceDuration filters, if any.
+//
+// Pipes are not included.
+func (q *Query) FilterWithTraceDurationJoin() string {
 	s := q.f.String()
 
 	// merge trace duration filter if any
@@ -37,10 +51,6 @@ func (q *Query) String() string {
 			tFilterStr += fmt.Sprintf("AND duration :%s %s ", tf.op, v)
 		}
 		s += fmt.Sprintf(` | join by (trace_id) ({trace_id_idx_stream!=""} %s | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`, tFilterStr)
-	}
-
-	for _, p := range q.pipes {
-		s += " | " + p.String()
 	}
 
 	return s
