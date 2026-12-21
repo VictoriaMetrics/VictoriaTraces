@@ -274,6 +274,12 @@ func TestTranslateMetricsQueryErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid query")
 	}
+
+	// Quantile outside [0..1] should fail.
+	_, err = translateMetricsQuery(`{} | quantile_over_time(duration, 1.5)`, ts)
+	if err == nil {
+		t.Fatal("expected error for quantile outside [0..1]")
+	}
 }
 
 // TestTranslateMetricsQueryQuantileLabels verifies that quantile_over_time
@@ -310,6 +316,11 @@ func TestTranslateMetricsQueryQuantileLabels(t *testing.T) {
 		"p_0": "0.5",
 		"p_1": "0.9",
 		"p_2": "0.99",
+	})
+
+	f(`{} | quantile_over_time(duration, .9, 0.50)`, "p", map[string]string{
+		"p_0": "0.9",
+		"p_1": "0.5",
 	})
 
 	// Non-quantile metrics do not carry the column→label map.

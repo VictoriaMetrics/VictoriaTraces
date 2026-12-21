@@ -193,6 +193,16 @@ func TestParsePipeQuantileOverTime(t *testing.T) {
 
 	// Multi quantile without spaces (matches the URL-encoded form Drilldown sends).
 	f(`{} | quantile_over_time(duration,0.5,0.9)`, "duration", []string{"0.5", "0.9"})
+
+	// Quantiles are normalized, so every spelling of a value gives the same label.
+	f(`{} | quantile_over_time(duration, .9)`, "duration", []string{"0.9"})
+	f(`{} | quantile_over_time(duration, .99, .9, .5)`, "duration", []string{"0.99", "0.9", "0.5"})
+	f(`{} | quantile_over_time(duration, 0.90)`, "duration", []string{"0.9"})
+	f(`{} | quantile_over_time(duration, 9e-1)`, "duration", []string{"0.9"})
+	f(`{} | quantile_over_time(duration, 0)`, "duration", []string{"0"})
+	f(`{} | quantile_over_time(duration, -0)`, "duration", []string{"0"})
+	f(`{} | quantile_over_time(duration, 1)`, "duration", []string{"1"})
+	f(`{} | quantile_over_time(duration, 1.0)`, "duration", []string{"1"})
 }
 
 func TestParsePipeQuantileOverTimeErrors(t *testing.T) {
@@ -211,6 +221,23 @@ func TestParsePipeQuantileOverTimeErrors(t *testing.T) {
 	// Missing field.
 	if _, err := ParseQuery(`{} | quantile_over_time()`); err == nil {
 		t.Fatal("expected error for quantile_over_time without field")
+	}
+
+	// Quantile above 1.
+	if _, err := ParseQuery(`{} | quantile_over_time(duration, 1.5)`); err == nil {
+		t.Fatal("expected error for quantile above 1")
+	}
+	// Negative quantile.
+	if _, err := ParseQuery(`{} | quantile_over_time(duration, -0.1)`); err == nil {
+		t.Fatal("expected error for negative quantile")
+	}
+	// Quantile that is not a number.
+	if _, err := ParseQuery(`{} | quantile_over_time(duration, abc)`); err == nil {
+		t.Fatal("expected error for non-numeric quantile")
+	}
+	// NaN quantile.
+	if _, err := ParseQuery(`{} | quantile_over_time(duration, NaN)`); err == nil {
+		t.Fatal("expected error for NaN quantile")
 	}
 }
 
