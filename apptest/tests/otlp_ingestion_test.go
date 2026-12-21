@@ -42,6 +42,47 @@ func testOTLPIngestionJaegerQuery(tc *at.TestCase, sut at.VictoriaTracesWriteQue
 	assertFunc()
 }
 
+func TestSingleJaegerDurationBounds(t *testing.T) {
+	const spanDuration = 50 * time.Millisecond
+
+	fs.MustRemoveDir(t.Name())
+	tc := at.NewTestCase(t)
+	defer tc.Stop()
+	sut := tc.MustStartDefaultVtsingle()
+
+	req, _ := getDefaultIngestRequestAndAssertFunc(tc, sut)
+	span := req.ResourceSpans[0].ScopeSpans[0].Spans[0]                                
+	span.EndTimeUnixNano = span.StartTimeUnixNano + uint64(spanDuration.Nanoseconds()) 
+	sut.OTLPHTTPExportTraces(t, req, at.QueryOpts{})                                   
+	sut.ForceFlush(t)                                                                
+
+	params := at.JaegerQueryParam{} 
+	params.ServiceName = "testKeyIngestQueryService"
+	checkTrace := func(message string) {
+		tc.Assert(&at.AssertOptions{
+			Msg: message,
+			Got: func() any {
+				result := sut.JaegerAPITraces(t, params, at.QueryOpts{})
+				var ids []string 
+				for _, trace := range result.Data {
+					ids = append(ids, trace.TraceID) 
+				}
+				return ids
+			},
+			Want:    []string{span.TraceID}, 
+			Retries: 50, // A newly ingested span can take a moment to appear in search results.
+		})
+	}
+
+	params.DurationMin = spanDuration                         
+	checkTrace("minDuration=50ms should include the 50ms span") 
+	// Clear the minimum so this request tests the maximum on its own.
+	params.DurationMin = 0
+	params.DurationMax = spanDuration
+	checkTrace("maxDuration=50ms should include the 50ms span")
+
+}
+
 // TestSingleOTLPgRPCIngestionJaegerQuery test data ingestion of OTLP/gRPC Export method which provided by vt-single,
 // and queries of various `/select/jaeger/api/*` APIs from vt-single.
 func TestSingleOTLPgRPCIngestionJaegerQuery(t *testing.T) {
