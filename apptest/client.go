@@ -2,6 +2,7 @@ package apptest
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"net"
@@ -212,4 +213,41 @@ func GetHTTP2Client() *http.Client {
 		}
 	})
 	return http2Client
+}
+
+// postGRPCMessage sends the message with the given Compressed-Flag to url and verifies that the gRPC call succeeds.
+func postGRPCMessage(t *testing.T, url string, message []byte, isCompressed bool, headers map[string]string) {
+	t.Helper()
+
+	// 5 bytes prefix: 1 byte compress flag + 4 bytes message length
+	body := make([]byte, 5, 5+len(message))
+	if isCompressed {
+		body[0] = 1
+	}
+	binary.BigEndian.PutUint32(body[1:5], uint32(len(message)))
+	body = append(body, message...)
+
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("could not create a gRPC request: %s", err)
+	}
+	req.Header.Set("Content-Type", "application/grpc")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+
+	// must use a http2 client
+	resp, err := GetHTTP2Client().Do(req)
+	if err != nil {
+		t.Fatalf("could not send gRPC request: %s", err)
+	}
+	// trailers are available only after the body is read.
+	_ = readAllAndClose(t, resp.Body)
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected status code; got %d; want %d", resp.StatusCode, http.StatusOK)
+	}
+	if status := resp.Trailer.Get("grpc-status"); status != "0" {
+		t.Fatalf("unexpected grpc-status; got %q; want %q; grpc-message: %q", status, "0", resp.Trailer.Get("grpc-message"))
+	}
 }

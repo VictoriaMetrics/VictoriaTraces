@@ -39,21 +39,23 @@ const dataFrameHeaderLen = 5
 
 // ReadDataFrame reads DATA frame from r into bb and returns the message data without DATA frame header.
 //
+// isCompressed is set according to the `Compressed-Flag` of the message.
+//
 // The maxMessageSize limits the maximum message data size, which can be read from r.
-func ReadDataFrame(bb *bytesutil.ByteBuffer, r io.Reader, maxMessageSize *flagutil.Bytes) ([]byte, error) {
+func ReadDataFrame(bb *bytesutil.ByteBuffer, r io.Reader, maxMessageSize *flagutil.Bytes) (message []byte, isCompressed bool, err error) {
 	lr := ioutil.GetLimitedReader(r, dataFrameHeaderLen+maxMessageSize.N+1)
 	defer ioutil.PutLimitedReader(lr)
 
 	if _, err := bb.ReadFrom(lr); err != nil {
-		return nil, fmt.Errorf("cannot read request body: %w", err)
+		return nil, false, fmt.Errorf("cannot read request body: %w", err)
 	}
 	if int64(len(bb.B)) > dataFrameHeaderLen+maxMessageSize.N {
-		return nil, fmt.Errorf("too big gRPC message size exceeding -%s=%d bytes", maxMessageSize.Name, maxMessageSize.N)
+		return nil, false, fmt.Errorf("too big gRPC message size exceeding -%s=%d bytes", maxMessageSize.Name, maxMessageSize.N)
 	}
 	if err := CheckDataFrame(bb.B); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return bb.B[dataFrameHeaderLen:], nil
+	return bb.B[dataFrameHeaderLen:], bb.B[0] == 1, nil
 }
 
 // CheckDataFrame verify the `Compressed-Flag` and `Message-Length` in DATA frame.

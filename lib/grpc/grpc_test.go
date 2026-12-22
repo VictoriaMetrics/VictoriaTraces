@@ -45,33 +45,41 @@ func newDataFrame(message string) []byte {
 }
 
 func TestReadDataFrame_Success(t *testing.T) {
-	f := func(body []byte, maxMessageSize int64, messageExpected string) {
+	f := func(body []byte, maxMessageSize int64, messageExpected string, isCompressedExpected bool) {
 		t.Helper()
 		var bb bytesutil.ByteBuffer
-		message, err := ReadDataFrame(&bb, bytes.NewReader(body), &flagutil.Bytes{N: maxMessageSize, Name: "maxRequestSize"})
+		message, isCompressed, err := ReadDataFrame(&bb, bytes.NewReader(body), &flagutil.Bytes{N: maxMessageSize, Name: "maxRequestSize"})
 		if err != nil {
 			t.Fatalf("unexpected error: %s", err)
 		}
 		if string(message) != messageExpected {
 			t.Fatalf("unexpected message; got %q; want %q", message, messageExpected)
 		}
+		if isCompressed != isCompressedExpected {
+			t.Fatalf("unexpected isCompressed; got %v; want %v", isCompressed, isCompressedExpected)
+		}
 		if string(bb.B) != string(body) {
 			t.Fatalf("unexpected bb.B; got %q; want %q", bb.B, body)
 		}
 	}
 
-	f(newDataFrame(""), 0, "")
-	f(newDataFrame("foo"), 10, "foo")
+	f(newDataFrame(""), 0, "", false)
+	f(newDataFrame("foo"), 10, "foo", false)
 
 	// message size equals to the limit
-	f(newDataFrame("foobar"), 6, "foobar")
+	f(newDataFrame("foobar"), 6, "foobar", false)
+
+	// message with Compressed-Flag=1
+	compressedFrame := newDataFrame("foo")
+	compressedFrame[0] = 1
+	f(compressedFrame, 10, "foo", true)
 }
 
 func TestReadDataFrame_Failure(t *testing.T) {
 	f := func(body []byte, maxMessageSize int64, errExpected string) {
 		t.Helper()
 		var bb bytesutil.ByteBuffer
-		_, err := ReadDataFrame(&bb, bytes.NewReader(body), &flagutil.Bytes{N: maxMessageSize, Name: "maxRequestSize"})
+		_, _, err := ReadDataFrame(&bb, bytes.NewReader(body), &flagutil.Bytes{N: maxMessageSize, Name: "maxRequestSize"})
 		if err == nil {
 			t.Fatalf("expecting non-nil error")
 		}
