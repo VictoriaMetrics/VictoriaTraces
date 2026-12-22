@@ -2,6 +2,8 @@ package jaeger
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -100,8 +102,8 @@ func fieldsToSpan(fields []logstorage.Field) (*span, error) {
 	sp := &span{}
 
 	processTagList, spanTagList := make([]keyValue, 0, len(fields)), make([]keyValue, 0, len(fields))
-	logsMap := make(map[string]*log)     // idx -> *Log
-	refsMap := make(map[string]*spanRef) // idx -> *SpanRef
+	logsMap := make(map[int]*log)     // idx -> *Log
+	refsMap := make(map[int]*spanRef) // idx -> *SpanRef
 
 	parentSpanRef := spanRef{}
 	for _, field := range fields {
@@ -194,10 +196,11 @@ func fieldsToSpan(fields []logstorage.Field) (*span, error) {
 				// we have to display `scope_attr:` prefix as there's no way to distinguish these from span attributes.
 				spanTagList = append(spanTagList, keyValue{key: field.Name, vStr: field.Value})
 			} else if strings.HasPrefix(field.Name, otelpb.EventPrefix) { // event list
-				fieldName, idx := extraAttributeNameAndIndex(strings.TrimPrefix(field.Name, otelpb.EventPrefix))
-				if idx == "" {
+				fieldName, idxStr := extraAttributeNameAndIndex(strings.TrimPrefix(field.Name, otelpb.EventPrefix))
+				if idxStr == "" {
 					return nil, fmt.Errorf("invalid event field: %s", field.Name)
 				}
+				idx, _ := strconv.Atoi(idxStr)
 				if _, ok := logsMap[idx]; !ok {
 					logsMap[idx] = &log{}
 				}
@@ -215,9 +218,13 @@ func fieldsToSpan(fields []logstorage.Field) (*span, error) {
 					lg.fields = append(lg.fields, keyValue{key: strings.TrimPrefix(fieldName, otelpb.EventAttrPrefix), vStr: field.Value})
 				}
 			} else if strings.HasPrefix(field.Name, otelpb.LinkPrefix) { // link list
-				fieldName, idx := extraAttributeNameAndIndex(strings.TrimPrefix(field.Name, otelpb.LinkPrefix))
-				if idx == "" {
+				fieldName, idxStr := extraAttributeNameAndIndex(strings.TrimPrefix(field.Name, otelpb.LinkPrefix))
+				if idxStr == "" {
 					return nil, fmt.Errorf("invalid link field: %s", field.Name)
+				}
+				idx, err := strconv.Atoi(idxStr)
+				if err != nil {
+					return nil, fmt.Errorf("cannot parse link index: %s", field.Name)
 				}
 				if _, ok := refsMap[idx]; !ok {
 					refsMap[idx] = &spanRef{
@@ -257,8 +264,8 @@ func fieldsToSpan(fields []logstorage.Field) (*span, error) {
 		sp.references = append(sp.references, parentSpanRef)
 	}
 
-	for i := 0; i < len(refsMap); i++ {
-		idx := strconv.Itoa(i)
+	// Indexes may have gaps if some fields are missing in the stored span.
+	for _, idx := range slices.Sorted(maps.Keys(refsMap)) {
 		if len(sp.references) > 0 && parentSpanRef.traceID == refsMap[idx].traceID && parentSpanRef.spanID == refsMap[idx].spanID {
 			// We already added a reference to this span, but maybe with the wrong type, so override.
 			sp.references[0].refType = refsMap[idx].refType
@@ -268,8 +275,7 @@ func fieldsToSpan(fields []logstorage.Field) (*span, error) {
 			refsMap[idx].traceID, refsMap[idx].spanID, refsMap[idx].refType,
 		})
 	}
-	for i := 0; i < len(logsMap); i++ {
-		idx := strconv.Itoa(i)
+	for _, idx := range slices.Sorted(maps.Keys(logsMap)) {
 		sp.logs = append(sp.logs, log{
 			logsMap[idx].timestamp, logsMap[idx].fields,
 		})
