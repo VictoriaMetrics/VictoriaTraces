@@ -150,26 +150,7 @@ func processSearchTagValuesRequest(ctx context.Context, w http.ResponseWriter, r
 		return
 	}
 
-	// let's start from basic fields: service name, span name and status first.
-	var mappedTagName string
-	switch tagName {
-	case "service.name", ".service.name": // it's not documented why a `.` could be the prefix. for compatible, add this special case for now.
-		mappedTagName = otelpb.ResourceAttrServiceName
-	case "status":
-		mappedTagName = otelpb.StatusCodeField
-	case "name", ".name":
-		mappedTagName = otelpb.NameField
-	default:
-		if strings.HasPrefix(tagName, "resource.") {
-			mappedTagName = otelpb.ResourceAttrPrefix + tagName[len("resource."):]
-		} else if strings.HasPrefix(tagName, "span.") {
-			mappedTagName = otelpb.SpanAttrPrefixField + tagName[len("span."):]
-		} else if strings.HasPrefix(tagName, "event.") {
-			mappedTagName = otelpb.EventPrefix + otelpb.EventAttrPrefix + tagName[len("event."):]
-		} else {
-			mappedTagName = tagName
-		}
-	}
+	mappedTagName := tagNameToVTField(tagName)
 
 	result, err := searchTagValues(ctx, cp, params.q, mappedTagName, params.start.UnixNano(), params.end.UnixNano(), params.limit)
 	if err != nil {
@@ -180,6 +161,15 @@ func processSearchTagValuesRequest(ctx context.Context, w http.ResponseWriter, r
 	// Write results
 	w.Header().Set("Content-Type", "application/json")
 	WriteSearchTagValuesResponse(w, result)
+}
+
+// tagNameToVTField converts the tag name of a tag values request to a VictoriaTraces internal field name.
+func tagNameToVTField(tagName string) string {
+	// it's not documented why a `.` could be the prefix. for compatible, add this special case for now.
+	if tagName == ".name" {
+		return otelpb.NameField
+	}
+	return traceql.TraceQLFieldToVTField(tagName)
 }
 
 // processSearchRequest handle the Tempo /api/v1/search API request.

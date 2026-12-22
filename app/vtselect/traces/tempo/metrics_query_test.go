@@ -144,6 +144,37 @@ func TestTranslateMetricsQueryByFields(t *testing.T) {
 
 }
 
+func TestTranslateMetricsQueryScopedIntrinsics(t *testing.T) {
+	ts := int64(1775053673000000000)
+	f := func(scoped, unscoped string) {
+		t.Helper()
+		got, err := translateMetricsQuery(scoped, ts)
+		if err != nil {
+			t.Fatalf("translateMetricsQuery(%q): %s", scoped, err)
+		}
+		want, err := translateMetricsQuery(unscoped, ts)
+		if err != nil {
+			t.Fatalf("translateMetricsQuery(%q): %s", unscoped, err)
+		}
+		if got.baseQuery != want.baseQuery {
+			t.Fatalf("translateMetricsQuery(%q):\n  got:  %q\n  want: %q", scoped, got.baseQuery, want.baseQuery)
+		}
+		if got.scaleDurationToSeconds != want.scaleDurationToSeconds {
+			t.Fatalf("translateMetricsQuery(%q): unexpected scaleDurationToSeconds=%v", scoped, got.scaleDurationToSeconds)
+		}
+	}
+	f(`{} | rate() by(span:name, span:status, span:kind, span:statusMessage)`, `{} | rate() by(name, status, kind, statusMessage)`)
+	f(`{} | quantile_over_time(span:duration, 0.9)`, `{} | quantile_over_time(duration, 0.9)`)
+	f(`{} | max_over_time(span:duration)`, `{} | max_over_time(duration)`)
+}
+
+func TestMetricsStatusMessageLabel(t *testing.T) {
+	series := transformToTempoSeriesImpl([]*metricsStatsSeries{{Labels: []logstorage.Field{{Name: "status_message", Value: "boom"}}}}, 1)
+	if got := series[0].Labels[0].Key; got != "statusMessage" {
+		t.Fatalf("unexpected label key; got %q; want %q", got, "statusMessage")
+	}
+}
+
 func TestTranslateMetricsQueryWithHints(t *testing.T) {
 	ts := time.Now().UnixNano()
 
