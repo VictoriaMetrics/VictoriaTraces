@@ -170,7 +170,6 @@ var scopedIntrinsics = map[string]string{
 	"span:kind":          "kind",
 	"span:duration":      "duration",
 	"span:statusMessage": "statusMessage",
-	"trace:duration":     "traceDuration",
 }
 
 // canonicalIntrinsicName returns the unscoped name for the scoped intrinsic fieldName,
@@ -188,6 +187,7 @@ func canonicalIntrinsicName(fieldName string) string {
 //	"span.http.status_code" -> "span_attr:http.status_code"
 //	"status"                -> "status_code"
 func TraceQLFieldToVTField(fieldName string) string {
+	fieldName = canonicalIntrinsicName(fieldName)
 	if strings.HasPrefix(fieldName, "resource.") {
 		return otelpb.ResourceAttrPrefix + fieldName[len("resource."):]
 	} else if strings.HasPrefix(fieldName, "span.") {
@@ -227,6 +227,8 @@ func VTFieldToTraceQL(fieldName string) string {
 		return "instrumentation." + fieldName[len(otelpb.InstrumentationScopeAttrPrefix):]
 	} else if fieldName == otelpb.StatusCodeField {
 		return "status"
+	} else if fieldName == otelpb.StatusMessageField {
+		return "statusMessage"
 	} else if fieldName == otelpb.ResourceAttrServiceName {
 		return "resource.service.name"
 	}

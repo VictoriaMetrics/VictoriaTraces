@@ -90,7 +90,6 @@ func TestParseQuery(t *testing.T) {
 	f(`{span:duration > 100ms}`, `duration:>100000000`)
 	f(`{span:statusMessage = "boom"}`, `status_message:=boom`)
 	f(`{statusMessage = "boom"}`, `status_message:=boom`)
-	f(`{trace:duration > 1s}`, `* | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :> 1000000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
 
 	// span.* attribute regex. The internal field name "span_attr:http.status_code"
 	// contains ':' so quoteFieldNameIfNeeded wraps it in quotes.
