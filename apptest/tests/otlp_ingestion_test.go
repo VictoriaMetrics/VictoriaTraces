@@ -86,10 +86,32 @@ func TestSingleOTLPgRPCGzipIngestion(t *testing.T) {
 
 	reqs, assertFunc := getVtagentReqsAndVtsingleQueryFunc(tc, []at.JaegerQuerier{sut}, 2)
 	exportGzipEncodedRequests(t, sut, reqs[0], reqs[1])
-	sut.ForceFlush(t)
-	time.Sleep(2 * time.Second) // index will be created after -insert.indexFlushInterval (2s in integration test)
+	waitForTraceIndex(tc, sut, len(reqs))
 
 	assertFunc()
+}
+
+// waitForTraceIndex waits until the index for tracesCount traces is created at sut, so the traces become searchable.
+func waitForTraceIndex(tc *at.TestCase, sut *at.Vtsingle, tracesCount int) {
+	t := tc.T()
+	t.Helper()
+
+	tc.Assert(&at.AssertOptions{
+		Msg: "unexpected number of indexed traces",
+		Got: func() any {
+			// use TryGetMetric instead of GetMetric, since the metric is missing until the first index flush.
+			n, err := sut.TryGetMetric(t, `vt_rows_ingested_total{type="internalinsert_index"}`)
+			if err != nil {
+				t.Logf("cannot get the number of indexed traces: %s", err)
+			}
+			return int(n)
+		},
+		Want:    tracesCount,
+		Retries: 20,
+		Period:  500 * time.Millisecond,
+		FailNow: true,
+	})
+	sut.ForceFlush(t)
 }
 
 // exportGzipEncodedRequests sends both requests over OTLP/gRPC with `grpc-encoding: gzip`.

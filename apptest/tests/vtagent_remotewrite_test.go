@@ -59,8 +59,7 @@ func TestVtagentOTLPgRPCGzipIngestion(t *testing.T) {
 
 	reqs, assertFunc := getVtagentReqsAndVtsingleQueryFunc(tc, []at.JaegerQuerier{sut}, 2)
 	exportGzipEncodedRequests(t, vtagent, reqs[0], reqs[1])
-	// wait until vtagent flushes the data to vtsingle and the index is created there.
-	time.Sleep(5 * time.Second)
+	waitForTraceIndex(tc, sut, len(reqs))
 
 	assertFunc()
 }

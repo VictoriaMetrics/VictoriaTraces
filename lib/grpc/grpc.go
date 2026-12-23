@@ -37,6 +37,18 @@ const (
 // dataFrameHeaderLen is the length of `Compressed-Flag` and `Message-Length` in DATA frame.
 const dataFrameHeaderLen = 5
 
+// NewDataFrame returns DATA frame with the given message and `Compressed-Flag`.
+//
+// The message must be already compressed if isCompressed is set.
+func NewDataFrame(message []byte, isCompressed bool) []byte {
+	frame := make([]byte, dataFrameHeaderLen, dataFrameHeaderLen+len(message))
+	if isCompressed {
+		frame[0] = 1
+	}
+	binary.BigEndian.PutUint32(frame[1:], uint32(len(message)))
+	return append(frame, message...)
+}
+
 // ReadDataFrame reads DATA frame from r into bb and returns the message data without DATA frame header.
 //
 // isCompressed is set according to the `Compressed-Flag` of the message.

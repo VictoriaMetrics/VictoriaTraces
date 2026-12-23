@@ -2,7 +2,6 @@ package grpc
 
 import (
 	"bytes"
-	"encoding/binary"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -38,12 +37,6 @@ func TestGRPCErrorf(t *testing.T) {
 	f(StatusCodeInternal)
 }
 
-func newDataFrame(message string) []byte {
-	frame := make([]byte, dataFrameHeaderLen, dataFrameHeaderLen+len(message))
-	binary.BigEndian.PutUint32(frame[1:], uint32(len(message)))
-	return append(frame, message...)
-}
-
 func TestReadDataFrame_Success(t *testing.T) {
 	f := func(body []byte, maxMessageSize int64, messageExpected string, isCompressedExpected bool) {
 		t.Helper()
@@ -63,16 +56,14 @@ func TestReadDataFrame_Success(t *testing.T) {
 		}
 	}
 
-	f(newDataFrame(""), 0, "", false)
-	f(newDataFrame("foo"), 10, "foo", false)
+	f(NewDataFrame([]byte(""), false), 0, "", false)
+	f(NewDataFrame([]byte("foo"), false), 10, "foo", false)
 
 	// message size equals to the limit
-	f(newDataFrame("foobar"), 6, "foobar", false)
+	f(NewDataFrame([]byte("foobar"), false), 6, "foobar", false)
 
 	// message with Compressed-Flag=1
-	compressedFrame := newDataFrame("foo")
-	compressedFrame[0] = 1
-	f(compressedFrame, 10, "foo", true)
+	f(NewDataFrame([]byte("foo"), true), 10, "foo", true)
 }
 
 func TestReadDataFrame_Failure(t *testing.T) {
@@ -89,13 +80,13 @@ func TestReadDataFrame_Failure(t *testing.T) {
 	}
 
 	// message size exceeds the limit
-	f(newDataFrame("foobar"), 5, "too big gRPC message size exceeding -maxRequestSize=5 bytes")
+	f(NewDataFrame([]byte("foobar"), false), 5, "too big gRPC message size exceeding -maxRequestSize=5 bytes")
 
 	// the body exceeds the limit, while Message-Length claims a small message
-	f(append(newDataFrame("foo"), strings.Repeat("x", 100)...), 10, "too big gRPC message size")
+	f(append(NewDataFrame([]byte("foo"), false), strings.Repeat("x", 100)...), 10, "too big gRPC message size")
 
 	// invalid DATA frame
 	f(nil, 10, "invalid gRPC header length: 0")
-	f(append(newDataFrame("foo"), 'x'), 10, "invalid gRPC message length")
+	f(append(NewDataFrame([]byte("foo"), false), 'x'), 10, "invalid gRPC message length")
 	f([]byte{2, 0, 0, 0, 0}, 10, "invalid gRPC compressed flag 2")
 }

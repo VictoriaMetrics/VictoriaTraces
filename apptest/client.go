@@ -2,7 +2,6 @@ package apptest
 
 import (
 	"bytes"
-	"encoding/binary"
 	"fmt"
 	"io"
 	"net"
@@ -14,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/VictoriaMetrics/VictoriaMetrics/lib/httputil"
+
+	"github.com/VictoriaMetrics/VictoriaTraces/lib/grpc"
 )
 
 // Client is used for interacting with the apps over the network.
@@ -219,14 +220,7 @@ func GetHTTP2Client() *http.Client {
 func postGRPCMessage(t *testing.T, url string, message []byte, isCompressed bool, headers map[string]string) {
 	t.Helper()
 
-	// 5 bytes prefix: 1 byte compress flag + 4 bytes message length
-	body := make([]byte, 5, 5+len(message))
-	if isCompressed {
-		body[0] = 1
-	}
-	binary.BigEndian.PutUint32(body[1:5], uint32(len(message)))
-	body = append(body, message...)
-
+	body := grpc.NewDataFrame(message, isCompressed)
 	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("could not create a gRPC request: %s", err)
