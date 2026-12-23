@@ -1,6 +1,8 @@
 package tests
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/hex"
 	"os"
 	"testing"
@@ -68,6 +70,70 @@ func testOTLPgRPCIngestionJaegerQuery(tc *at.TestCase, sut at.VictoriaTracesWrit
 
 	// verify
 	assertFunc()
+}
+
+// TestSingleOTLPgRPCGzipIngestion verifies that vt-single accepts both uncompressed and compressed messages
+// in OTLP/gRPC requests with `grpc-encoding: gzip`.
+//
+// See https://github.com/VictoriaMetrics/VictoriaTraces/issues/329
+func TestSingleOTLPgRPCGzipIngestion(t *testing.T) {
+	fs.MustRemoveDir(t.Name())
+
+	tc := at.NewTestCase(t)
+	defer tc.Stop()
+
+	sut := tc.MustStartDefaultVtsingle()
+
+	reqs, assertFunc := getVtagentReqsAndVtsingleQueryFunc(tc, []at.JaegerQuerier{sut}, 2)
+	exportGzipEncodedRequests(t, sut, reqs[0], reqs[1])
+	waitForTraceIndex(tc, sut, len(reqs))
+
+	assertFunc()
+}
+
+// waitForTraceIndex waits until the index for tracesCount traces is created at sut, so the traces become searchable.
+func waitForTraceIndex(tc *at.TestCase, sut *at.Vtsingle, tracesCount int) {
+	t := tc.T()
+	t.Helper()
+
+	tc.Assert(&at.AssertOptions{
+		Msg: "unexpected number of indexed traces",
+		Got: func() any {
+			// use TryGetMetric instead of GetMetric, since the metric is missing until the first index flush.
+			n, err := sut.TryGetMetric(t, `vt_rows_ingested_total{type="internalinsert_index"}`)
+			if err != nil {
+				t.Logf("cannot get the number of indexed traces: %s", err)
+			}
+			return int(n)
+		},
+		Want:    tracesCount,
+		Retries: 20,
+		Period:  500 * time.Millisecond,
+		FailNow: true,
+	})
+	sut.ForceFlush(t)
+}
+
+// exportGzipEncodedRequests sends both requests over OTLP/gRPC with `grpc-encoding: gzip`.
+// The uncompressed one is sent as is with Compressed-Flag=0, while the compressed one is gzipped and sent with Compressed-Flag=1.
+func exportGzipEncodedRequests(t *testing.T, w at.OTLPTracesWriter, uncompressed, compressed *otelpb.ExportTraceServiceRequest) {
+	t.Helper()
+
+	opts := at.QueryOpts{
+		HTTPHeaders: map[string]string{"grpc-encoding": "gzip"},
+	}
+
+	var bb bytes.Buffer
+	zw := gzip.NewWriter(&bb)
+	if _, err := zw.Write(compressed.MarshalProtobuf(nil)); err != nil {
+		t.Fatalf("cannot compress request: %s", err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("cannot compress request: %s", err)
+	}
+	w.OTLPgRPCExportRawTraces(t, bb.Bytes(), true, opts)
+
+	w.OTLPgRPCExportRawTraces(t, uncompressed.MarshalProtobuf(nil), false, opts)
 }
 
 // getDefaultIngestRequestAndAssertFunc creates test data, returns it as `*otelpb.ExportTraceServiceRequest` and provides

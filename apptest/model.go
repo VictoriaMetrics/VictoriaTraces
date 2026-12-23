@@ -86,6 +86,7 @@ type OTLPTracesWriter interface {
 
 	// low level methods only for tests with raw data. avoid using them unless the methods above can't fulfill the requirement.
 	OTLPHTTPExportRawTraces(t *testing.T, data []byte, opts QueryOpts)
+	OTLPgRPCExportRawTraces(t *testing.T, data []byte, isCompressed bool, opts QueryOpts)
 }
 
 // StorageFlusher defines a method that forces the flushing of data inserted

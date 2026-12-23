@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/VictoriaMetrics/VictoriaMetrics/lib/httputil"
+
+	"github.com/VictoriaMetrics/VictoriaTraces/lib/grpc"
 )
 
 // Client is used for interacting with the apps over the network.
@@ -212,4 +214,34 @@ func GetHTTP2Client() *http.Client {
 		}
 	})
 	return http2Client
+}
+
+// postGRPCMessage sends the message with the given Compressed-Flag to url and verifies that the gRPC call succeeds.
+func postGRPCMessage(t *testing.T, url string, message []byte, isCompressed bool, headers map[string]string) {
+	t.Helper()
+
+	body := grpc.NewDataFrame(message, isCompressed)
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("could not create a gRPC request: %s", err)
+	}
+	req.Header.Set("Content-Type", "application/grpc")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+
+	// must use a http2 client
+	resp, err := GetHTTP2Client().Do(req)
+	if err != nil {
+		t.Fatalf("could not send gRPC request: %s", err)
+	}
+	// trailers are available only after the body is read.
+	_ = readAllAndClose(t, resp.Body)
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected status code; got %d; want %d", resp.StatusCode, http.StatusOK)
+	}
+	if status := resp.Trailer.Get("grpc-status"); status != "0" {
+		t.Fatalf("unexpected grpc-status; got %q; want %q; grpc-message: %q", status, "0", resp.Trailer.Get("grpc-message"))
+	}
 }
