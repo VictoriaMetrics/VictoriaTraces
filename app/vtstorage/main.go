@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/VictoriaMetrics/VictoriaLogs/lib/logstorage"
@@ -103,6 +104,9 @@ var (
 
 var localStorage *logstorage.Storage
 var localStorageMetrics *metrics.Set
+
+// forceMergeWG tracks background forced merges started at processForceMerge().
+var forceMergeWG sync.WaitGroup
 
 var netstorageInsert *netinsert.Storage
 
@@ -234,6 +238,10 @@ func Stop() {
 		metrics.UnregisterSet(localStorageMetrics, true)
 		localStorageMetrics = nil
 
+		// Wait until background forced merges release localStorage before closing it.
+		// New forced merges cannot be started here, since the http server is already stopped.
+		forceMergeWG.Wait()
+
 		localStorage.MustClose()
 		localStorage = nil
 	} else {
@@ -338,14 +346,14 @@ func processForceMerge(w http.ResponseWriter, r *http.Request) bool {
 
 	// Run force merge in background
 	partitionPrefix := r.FormValue("partition_prefix")
-	go func() {
+	forceMergeWG.Go(func() {
 		activeForceMerges.Inc()
 		defer activeForceMerges.Dec()
 		logger.Infof("forced merge for partition_prefix=%q has been started", partitionPrefix)
 		startTime := time.Now()
 		localStorage.MustForceMerge(partitionPrefix)
 		logger.Infof("forced merge for partition_prefix=%q has been successfully finished in %.3f seconds", partitionPrefix, time.Since(startTime).Seconds())
-	}()
+	})
 	return true
 }
 
