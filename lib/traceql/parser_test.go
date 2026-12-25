@@ -1,6 +1,7 @@
 package traceql
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -117,9 +118,31 @@ func TestParseQuery(t *testing.T) {
 	f(`{span.a="x"} && {span.b="y"}`, `("span_attr:a":=x or "span_attr:b":=y) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id)`)
 	f(`{span.a="x"} && {span.b="y"} && {span.c="z"}`, `("span_attr:a":=x or "span_attr:b":=y or "span_attr:c":=z) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)`)
 	f(`({span.a="x"} || {span.b="y"}) && {span.c="z"}`, `(("span_attr:a":=x or "span_attr:b":=y) or "span_attr:c":=z) and trace_id:in({"resource_attr:service.name"!=""} and ("span_attr:a":=x or "span_attr:b":=y) | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)`)
+	f(`({span.a="x"} && {span.b="y"}) && {span.c="z"}`, `(("span_attr:a":=x or "span_attr:b":=y) or "span_attr:c":=z) and trace_id:in({"resource_attr:service.name"!=""} and ("span_attr:a":=x or "span_attr:b":=y) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id) | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)`)
+	f(`{span.a="x"} && span.b="y"`, `"span_attr:a":=x and "span_attr:b":=y`)
 	f(`{} && {}`, `*`)
 	f(`{} && {span.a="x"}`, `"span_attr:a":=x`)
 	f(`{span.a="x"} && {traceDuration>10ms}`, `"span_attr:a":=x | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :> 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
+}
+
+// TestParseQueryNestedSpansets verifies that the length of the LogsQL query
+// doesn't grow exponentially with the nesting depth of spansets.
+func TestParseQueryNestedSpansets(t *testing.T) {
+	f := func(prefix, suffix string) {
+		t.Helper()
+		const depth = 50
+		s := strings.Repeat(prefix, depth) + `{a=b}` + strings.Repeat(suffix, depth)
+		q, err := ParseQuery(s)
+		if err != nil {
+			t.Fatalf("unexpected error: %s", err)
+		}
+		if n := len(q.String()); n > 100_000 {
+			t.Fatalf("too long query for %d nested spansets: %d bytes", depth, n)
+		}
+	}
+
+	f(`(`, ` && {a=b})`)
+	f(`((`, ` && {a=b}) || {c=d})`)
 }
 
 func TestQueryFilterString(t *testing.T) {

@@ -286,15 +286,17 @@ func parseFilterAnd(lex *lexer, fieldName string) (filter, error) {
 			if len(filters) == 1 {
 				return filters[0], nil
 			}
-			if slices.ContainsFunc(filters, isSpansetFilter) {
-				return &filterSpansetAnd{
-					filters: filters,
-				}, nil
-			}
 			fa := &filterAnd{
 				filters: filters,
 			}
-			return fa, nil
+			for _, f := range filters {
+				if !isSpansetFilter(f) {
+					return fa, nil
+				}
+			}
+			return &filterSpansetAnd{
+				filters: filters,
+			}, nil
 		case lex.isKeyword("and", "&&"):
 			lex.nextToken()
 		default:

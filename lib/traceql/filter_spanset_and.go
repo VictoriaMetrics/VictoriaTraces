@@ -17,6 +17,9 @@ type filterSpansetAnd struct {
 // String returns `(s1 or ... or sN) and trace_id:in(s1) and ... and trace_id:in(sN)` in LogsQL.
 //
 // Spansets without span-level conditions such as `{}` are skipped, since they match every trace.
+//
+// Nested spansets are put into the `(s1 or ... or sN)` part without their trace_id:in(...) filters.
+// Otherwise the length of the result grows exponentially with the nesting depth.
 func (fs *filterSpansetAnd) String() string {
 	var spansets []string
 	for _, f := range fs.filters {
@@ -32,7 +35,7 @@ func (fs *filterSpansetAnd) String() string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString("(" + strings.Join(spansets, " or ") + ")")
+	sb.WriteString(dropTraceConditions(fs).String())
 	for _, s := range spansets {
 		sb.WriteString(" and " + otelpb.TraceIDField + `:in({` + quoteFieldNameIfNeeded(otelpb.ResourceAttrServiceName) + `!=""} and ` + s + ` | fields ` + otelpb.TraceIDField + `)`)
 	}
@@ -47,17 +50,18 @@ func (fs *filterSpansetAnd) GetTraceDurationFilters() []*filterCommon {
 	return result
 }
 
-// isSpansetFilter returns true if f consists of spansets (`{...}`) instead of conditions on a single span.
+// isSpansetFilter returns true if f consists only of spansets (`{...}`) instead of conditions on a single span.
 func isSpansetFilter(f filter) bool {
 	switch t := f.(type) {
 	case *filterTrace, *filterSpansetAnd:
 		return true
 	case *filterOr:
 		for _, f := range t.filters {
-			if isSpansetFilter(f) {
-				return true
+			if !isSpansetFilter(f) {
+				return false
 			}
 		}
+		return len(t.filters) > 0
 	}
 	return false
 }
@@ -70,7 +74,9 @@ func dropTraceConditions(f filter) filter {
 	switch t := f.(type) {
 	case *filterSpansetAnd:
 		for _, f := range t.filters {
-			if f = dropTraceConditions(f); f.String() != "*" {
+			f = dropTraceConditions(f)
+			// filterOr is never converted to `*`, so do not spend time on converting it to string at every nesting level.
+			if _, ok := f.(*filterOr); ok || f.String() != "*" {
 				filters = append(filters, f)
 			}
 		}
