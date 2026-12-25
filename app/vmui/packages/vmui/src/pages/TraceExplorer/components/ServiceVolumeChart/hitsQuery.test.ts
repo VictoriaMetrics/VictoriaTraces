@@ -7,7 +7,7 @@ import {
 } from "./hitsQuery";
 import { HITS_BARS_VIEW } from "../../../../constants/logs";
 
-const SERVICE_FILTER = "\"resource_attr:service.name\":*";
+const SERVICE_FILTER = "\"resource.attribute.service.name\":*";
 
 describe("ServiceVolumeChart/hitsQuery", () => {
   describe("buildServiceHitsQuery", () => {
@@ -22,12 +22,12 @@ describe("ServiceVolumeChart/hitsQuery", () => {
     });
 
     it("keeps user pipes after the filters", () => {
-      const query = buildServiceHitsQuery("a | filter status_code:=2", ["x:in(\"1\")"]);
-      expect(query).toBe(`(a) AND (x:in("1")) AND ${SERVICE_FILTER} | filter status_code:=2`);
+      const query = buildServiceHitsQuery("a | filter status.code:=2", ["x:in(\"1\")"]);
+      expect(query).toBe(`(a) AND (x:in("1")) AND ${SERVICE_FILTER} | filter status.code:=2`);
     });
 
     it("keeps user pipes of an unfiltered query", () => {
-      expect(buildServiceHitsQuery("* | filter status_code:=2", [])).toBe(`${SERVICE_FILTER} | filter status_code:=2`);
+      expect(buildServiceHitsQuery("* | filter status.code:=2", [])).toBe(`${SERVICE_FILTER} | filter status.code:=2`);
     });
   });
 

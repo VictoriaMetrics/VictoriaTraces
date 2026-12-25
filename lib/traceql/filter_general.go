@@ -127,7 +127,7 @@ func (fc *filterCommon) String() string {
 	fieldName := fc.tagToVTField()
 	fieldValue := fc.value
 
-	if fieldName == "status_code" {
+	if fieldName == otelpb.StatusCodeField {
 		// map status names (error, ok, unset) to numeric OpenTelemetry StatusCode values.
 		fieldValue = rewriteStatusNamesInRegex(fieldValue)
 	} else if fieldName == "kind" {
@@ -162,10 +162,10 @@ func (fc *filterCommon) tagToVTField() string {
 }
 
 // TraceQLFieldToVTField converts a TraceQL field name to a VictoriaTraces internal field name.
-// e.g., "resource.service.name" -> "resource_attr:service.name"
+// e.g., "resource.service.name" -> "resource.attribute.service.name"
 //
-//	"span.http.status_code" -> "span_attr:http.status_code"
-//	"status"                -> "status_code"
+//	"span.http.status_code" -> "span.attribute.http.status_code"
+//	"status"                -> "status.code"
 func TraceQLFieldToVTField(fieldName string) string {
 	if strings.HasPrefix(fieldName, "resource.") {
 		return otelpb.ResourceAttrPrefix + fieldName[len("resource."):]
@@ -187,10 +187,10 @@ func TraceQLFieldToVTField(fieldName string) string {
 }
 
 // VTFieldToTraceQL converts a VictoriaTraces internal field name back to a TraceQL field name.
-// e.g., "resource_attr:service.name" -> "resource.service.name"
+// e.g., "resource.attribute.service.name" -> "resource.service.name"
 //
-//	"span_attr:http.status_code" -> "span.http.status_code"
-//	"status_code"                -> "status"
+//	"span.attribute.http.status_code" -> "span.http.status_code"
+//	"status.code"                -> "status"
 func VTFieldToTraceQL(fieldName string) string {
 	if strings.HasPrefix(fieldName, otelpb.ResourceAttrPrefix) {
 		return "resource." + fieldName[len(otelpb.ResourceAttrPrefix):]

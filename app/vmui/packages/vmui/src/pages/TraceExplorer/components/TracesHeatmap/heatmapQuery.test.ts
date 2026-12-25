@@ -42,12 +42,12 @@ describe("TracesHeatmap/heatmapQuery", () => {
   describe("buildHeatmapErrorsQuery", () => {
     it("joins traces with error spans", () => {
       expect(buildHeatmapErrorsQuery("*", [], startNs, endNs))
-        .toContain(`${INDEX} | join by (trace_id_idx) ((status_code:="2") | uniq by (trace_id)`);
+        .toContain(`${INDEX} | join by (trace_id_idx) ((status.code:="2") | uniq by (trace_id)`);
     });
 
     it("combines the span filter with the error status", () => {
       expect(buildHeatmapErrorsQuery("service:foo", [], startNs, endNs))
-        .toContain("join by (trace_id_idx) ((service:foo) AND (status_code:=\"2\") | uniq by (trace_id)");
+        .toContain("join by (trace_id_idx) ((service:foo) AND (status.code:=\"2\") | uniq by (trace_id)");
     });
   });
 

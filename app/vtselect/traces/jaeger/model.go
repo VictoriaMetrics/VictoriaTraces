@@ -191,7 +191,7 @@ func fieldsToSpan(fields []logstorage.Field) (*span, error) {
 			} else if strings.HasPrefix(field.Name, otelpb.SpanAttrPrefixField) { // span attributes
 				spanTagList = append(spanTagList, keyValue{key: strings.TrimPrefix(field.Name, otelpb.SpanAttrPrefixField), vStr: field.Value})
 			} else if strings.HasPrefix(field.Name, otelpb.InstrumentationScopeAttrPrefix) { // instrumentation scope attributes
-				// we have to display `scope_attr:` prefix as there's no way to distinguish these from span attributes.
+				// we have to display `scope.attribute.` prefix as there's no way to distinguish these from span attributes.
 				spanTagList = append(spanTagList, keyValue{key: field.Name, vStr: field.Value})
 			} else if strings.HasPrefix(field.Name, otelpb.EventPrefix) { // event list
 				fieldName, idx := extraAttributeNameAndIndex(strings.TrimPrefix(field.Name, otelpb.EventPrefix))
@@ -279,7 +279,7 @@ func fieldsToSpan(fields []logstorage.Field) (*span, error) {
 }
 
 func extraAttributeNameAndIndex(input string) (string, string) {
-	splitIdx := strings.LastIndex(input, ":")
+	splitIdx := strings.LastIndex(input, otelpb.IndexSeparator)
 	if splitIdx == -1 {
 		return input, ""
 	}

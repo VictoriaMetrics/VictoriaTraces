@@ -69,36 +69,36 @@ func TestParseQuery(t *testing.T) {
 	f(`{ac.name=~".*frontend.*" && name = "POST /api/orders"} && {ac.nn="sdf"} || {ac.nn="sdf"}`, `(ac.name:~".*frontend.*" and {name="POST /api/orders"} and ac.nn:=sdf or ac.nn:=sdf)`)
 	f(`(({a=b && a=c} || {a=d}) && {a=e})`, `(a:=b and a:=c or a:=d) and a:=e`)
 	f(`{nestedSetParent<0 && true}`, `parent_span_id:="" and *`)
-	f(`{nestedSetParent<0 && true && status=error}`, `parent_span_id:="" and * and status_code:=2`)
-	f(`{} && {nestedSetParent<0 && true && "span.app.ads.ad_request_type" != "nil"}`, `* and parent_span_id:="" and * and "span_attr:app.ads.ad_request_type":*`)
-	f(`{ span.http.request_content_length > 10} | select(span.http.request_content_length) | by(span.http.request_content_length, span.http.request_content_length2) | sum(other_field) > 2m`, `"span_attr:http.request_content_length":>10 | select(span.http.request_content_length) | by(span.http.request_content_length, span.http.request_content_length2) | sum(other_field) > 2m`)
+	f(`{nestedSetParent<0 && true && status=error}`, `parent_span_id:="" and * and status.code:=2`)
+	f(`{} && {nestedSetParent<0 && true && "span.app.ads.ad_request_type" != "nil"}`, `* and parent_span_id:="" and * and span.attribute.app.ads.ad_request_type:*`)
+	f(`{ span.http.request_content_length > 10} | select(span.http.request_content_length) | by(span.http.request_content_length, span.http.request_content_length2) | sum(other_field) > 2m`, `span.attribute.http.request_content_length:>10 | select(span.http.request_content_length) | by(span.http.request_content_length, span.http.request_content_length2) | sum(other_field) > 2m`)
 	f(`{(a=b && c=d && c=d)}`, `a:=b and c:=d and c:=d`)
-	f(`{span.http.status_code = "200"}`, `"span_attr:http.status_code":=200`)
-	f(`{span.cache.ttl = "30s"}`, `"span_attr:cache.ttl":=30s`)
-	f(`{span.cache.ttl = 30s}`, `"span_attr:cache.ttl":=30s`)
+	f(`{span.http.status_code = "200"}`, `span.attribute.http.status_code:=200`)
+	f(`{span.cache.ttl = "30s"}`, `span.attribute.cache.ttl:=30s`)
+	f(`{span.cache.ttl = 30s}`, `span.attribute.cache.ttl:=30s`)
 	f(`{duration > 100ms}`, `duration:>100000000`)
-	f(`{status = "error"}`, `status_code:=2`)
-	f(`{status = "unset"}`, `status_code:=0`)
-	f(`{resource.service.name = "my_service"}`, `{"resource_attr:service.name"=my_service}`)
+	f(`{status = "error"}`, `status.code:=2`)
+	f(`{status = "unset"}`, `status.code:=0`)
+	f(`{resource.service.name = "my_service"}`, `{resource.attribute.service.name=my_service}`)
 	f(`{kind = "internal"}`, `kind:=1`)
 	f(`{kind = "client"}`, `kind:=3`)
 
-	// span.* attribute regex. The internal field name "span_attr:http.status_code"
+	// span.* attribute regex. The internal field name "span.attribute.http.status_code"
 	// contains ':' so quoteFieldNameIfNeeded wraps it in quotes.
-	f(`{span.http.status_code =~ "^[1-5].."}`, `"span_attr:http.status_code":~"^[1-5].."`)
+	f(`{span.http.status_code =~ "^[1-5].."}`, `span.attribute.http.status_code:~"^[1-5].."`)
 
 	// resource.service.name is a stream field but the stream-filter shortcut
 	// only fires for =/!=, so regex falls through to the regular branch.
-	f(`{resource.service.name !~ "test-.*"}`, `{"resource_attr:service.name"!~"test-.*"}`)
-	f(`{resource.service.name =~ "test-.*"}`, `{"resource_attr:service.name"=~"test-.*"}`)
+	f(`{resource.service.name !~ "test-.*"}`, `{resource.attribute.service.name!~"test-.*"}`)
+	f(`{resource.service.name =~ "test-.*"}`, `{resource.attribute.service.name=~"test-.*"}`)
 
 	// status field: name -> code rewrite at word boundaries.
-	f(`{status =~ "ok|error"}`, `status_code:~"1|2"`)
-	f(`{status =~ "^(ok|error)$"}`, `status_code:~"^(1|2)$"`)
-	f(`{status !~ "unset"}`, `status_code:!~"0"`)
+	f(`{status =~ "ok|error"}`, `status.code:~"1|2"`)
+	f(`{status =~ "^(ok|error)$"}`, `status.code:~"^(1|2)$"`)
+	f(`{status !~ "unset"}`, `status.code:!~"0"`)
 
 	// status field: case-insensitive name match.
-	f(`{status =~ "OK|Error"}`, `status_code:~"1|2"`)
+	f(`{status =~ "OK|Error"}`, `status.code:~"1|2"`)
 
 	// span kind field: name -> code rewrite at word boundaries.
 	f(`{kind =~ "internal|server"}`, `kind:~"1|2"`)
@@ -109,7 +109,7 @@ func TestParseQuery(t *testing.T) {
 	f(`{kind =~ "UNSPECIFIED|Server|consumer"}`, `kind:~"0|2|5"`)
 
 	// Regex match operator `=~` must become LogsQL `~` (not `=~`).
-	f(`{resource.host.name =~ "kimi-k2-a.*"}`, `"resource_attr:host.name":~"kimi-k2-a.*"`)
+	f(`{resource.host.name =~ "kimi-k2-a.*"}`, `resource.attribute.host.name:~"kimi-k2-a.*"`)
 }
 
 // TestParseQueryInvalid asserts that malformed inputs return an error

@@ -29,64 +29,64 @@ func TestTranslateMetricsQueryFull(t *testing.T) {
 	}
 
 	// Basic rate
-	f(`{} | rate()`, `{resource_attr:service.name!=""} AND * | stats rate() as value`)
+	f(`{} | rate()`, `{resource.attribute.service.name!=""} AND * | stats rate() as value`)
 
 	// Status value mapping
-	f(`{status = error} | rate()`, `{resource_attr:service.name!=""} AND status_code:=2 | stats rate() as value`)
+	f(`{status = error} | rate()`, `{resource.attribute.service.name!=""} AND status.code:=2 | stats rate() as value`)
 
 	// Duration filter (100ms = 100000000ns)
-	f(`{duration > 100ms} | rate()`, `{resource_attr:service.name!=""} AND duration:>100000000 | stats rate() as value`)
+	f(`{duration > 100ms} | rate()`, `{resource.attribute.service.name!=""} AND duration:>100000000 | stats rate() as value`)
 
 	// Resource attribute filter
 	f(`{resource.attr_name = "api"} | rate()`,
-		`{resource_attr:service.name!=""} AND "resource_attr:attr_name":=api | stats rate() as value`)
+		`{resource.attribute.service.name!=""} AND resource.attribute.attr_name:=api | stats rate() as value`)
 
 	// Resource attribute (stream field) filter
 	f(`{resource.service.name = "api"} | rate()`,
-		`{resource_attr:service.name!=""} AND {"resource_attr:service.name"=api} | stats rate() as value`)
+		`{resource.attribute.service.name!=""} AND {resource.attribute.service.name=api} | stats rate() as value`)
 
 	// Span attribute filter
 	f(`{span.http.status_code >= 400} | count_over_time()`,
-		`{resource_attr:service.name!=""} AND "span_attr:http.status_code":>=400 | stats count() as value`)
+		`{resource.attribute.service.name!=""} AND span.attribute.http.status_code:>=400 | stats count() as value`)
 
 	// OR filter
 	f(`{status = error || duration > 5s} || duration > 10s | count_over_time()`,
-		`{resource_attr:service.name!=""} AND ((status_code:=2 or duration:>5000000000) or duration:>10000000000) | stats count() as value`)
+		`{resource.attribute.service.name!=""} AND ((status.code:=2 or duration:>5000000000) or duration:>10000000000) | stats count() as value`)
 
 	// Name filter
-	f(`{name = "http_request"} | rate()`, `{resource_attr:service.name!=""} AND {name=http_request} | stats rate() as value`)
+	f(`{name = "http_request"} | rate()`, `{resource.attribute.service.name!=""} AND {name=http_request} | stats rate() as value`)
 
 	// nestedSetParent → root spans; intersect with trace ID index via in(subquery)
 	f(`{nestedSetParent < 0} | rate()`,
-		`{resource_attr:service.name!=""} AND parent_span_id:="" | stats rate() as value`)
+		`{resource.attribute.service.name!=""} AND parent_span_id:="" | stats rate() as value`)
 
 	// `attr != nil` → any-value filter; `attr = nil` → empty-value filter.
 	f(`{resource.service.name != nil} | rate()`,
-		`{resource_attr:service.name!=""} AND "resource_attr:service.name":* | stats rate() as value`)
+		`{resource.attribute.service.name!=""} AND resource.attribute.service.name:* | stats rate() as value`)
 	f(`{resource.service.name = nil} | rate()`,
-		`{resource_attr:service.name!=""} AND "resource_attr:service.name":"" | stats rate() as value`)
+		`{resource.attribute.service.name!=""} AND resource.attribute.service.name:"" | stats rate() as value`)
 
 	// Grafana sends {true && true}
-	f(`{true && true} | rate()`, `{resource_attr:service.name!=""} AND * and * | stats rate() as value`)
+	f(`{true && true} | rate()`, `{resource.attribute.service.name!=""} AND * and * | stats rate() as value`)
 
 	// All aggregation functions
-	f(`{} | count_over_time()`, `{resource_attr:service.name!=""} AND * | stats count() as value`)
-	f(`{} | min_over_time(duration)`, `{resource_attr:service.name!=""} AND * | stats min(duration) as value`)
-	f(`{} | max_over_time(duration)`, `{resource_attr:service.name!=""} AND * | stats max(duration) as value`)
-	f(`{} | avg_over_time(duration)`, `{resource_attr:service.name!=""} AND * | stats avg(duration) as value`)
-	f(`{} | sum_over_time(duration)`, `{resource_attr:service.name!=""} AND * | stats sum(duration) as value`)
-	f(`{} | histogram_over_time(duration)`, `{resource_attr:service.name!=""} AND * | stats histogram(duration) as value`)
-	f(`{} | quantile_over_time(duration, 0.9)`, `{resource_attr:service.name!=""} AND * | stats quantile(0.9, duration) as p_0`)
+	f(`{} | count_over_time()`, `{resource.attribute.service.name!=""} AND * | stats count() as value`)
+	f(`{} | min_over_time(duration)`, `{resource.attribute.service.name!=""} AND * | stats min(duration) as value`)
+	f(`{} | max_over_time(duration)`, `{resource.attribute.service.name!=""} AND * | stats max(duration) as value`)
+	f(`{} | avg_over_time(duration)`, `{resource.attribute.service.name!=""} AND * | stats avg(duration) as value`)
+	f(`{} | sum_over_time(duration)`, `{resource.attribute.service.name!=""} AND * | stats sum(duration) as value`)
+	f(`{} | histogram_over_time(duration)`, `{resource.attribute.service.name!=""} AND * | stats histogram(duration) as value`)
+	f(`{} | quantile_over_time(duration, 0.9)`, `{resource.attribute.service.name!=""} AND * | stats quantile(0.9, duration) as p_0`)
 	// Multiple quantiles emit one stats output per quantile so each becomes its own series.
 	f(`{} | quantile_over_time(duration, 0.5, 0.9, 0.99)`,
-		`{resource_attr:service.name!=""} AND * | stats quantile(0.5, duration) as p_0, quantile(0.9, duration) as p_1, quantile(0.99, duration) as p_2`)
+		`{resource.attribute.service.name!=""} AND * | stats quantile(0.5, duration) as p_0, quantile(0.9, duration) as p_1, quantile(0.99, duration) as p_2`)
 
 	// Field name mapping in aggregation
-	f(`{} | sum_over_time(span.kafka.lag)`, `{resource_attr:service.name!=""} AND * | stats sum("span_attr:kafka.lag") as value`)
+	f(`{} | sum_over_time(span.kafka.lag)`, `{resource.attribute.service.name!=""} AND * | stats sum(span.attribute.kafka.lag) as value`)
 	f(`{} | avg_over_time(span.http.response_content_length)`,
-		`{resource_attr:service.name!=""} AND * | stats avg("span_attr:http.response_content_length") as value`)
+		`{resource.attribute.service.name!=""} AND * | stats avg(span.attribute.http.response_content_length) as value`)
 	f(`{} | max_over_time(span.http.status_code)`,
-		`{resource_attr:service.name!=""} AND * | stats max("span_attr:http.status_code") as value`)
+		`{resource.attribute.service.name!=""} AND * | stats max(span.attribute.http.status_code) as value`)
 }
 
 func TestTranslateMetricsQueryByFields(t *testing.T) {
@@ -109,38 +109,38 @@ func TestTranslateMetricsQueryByFields(t *testing.T) {
 
 	// Tempo-style by() without | separator
 	f(`{} | rate() by(resource.service.name)`,
-		`{resource_attr:service.name!=""} AND * | stats by ("resource_attr:service.name") rate() as value`)
+		`{resource.attribute.service.name!=""} AND * | stats by (resource.attribute.service.name) rate() as value`)
 
 	// With explicit | separator
 	f(`{} | rate() | by(resource.service.name)`,
-		`{resource_attr:service.name!=""} AND * | stats by ("resource_attr:service.name") rate() as value`)
+		`{resource.attribute.service.name!=""} AND * | stats by (resource.attribute.service.name) rate() as value`)
 
 	// Intrinsic field
 	f(`{} | rate() | by(name)`,
-		`{resource_attr:service.name!=""} AND * | stats by (name) rate() as value`)
+		`{resource.attribute.service.name!=""} AND * | stats by (name) rate() as value`)
 
 	// Status field mapping in by()
 	f(`{} | rate() | by(status)`,
-		`{resource_attr:service.name!=""} AND * | stats by (status_code) rate() as value`)
+		`{resource.attribute.service.name!=""} AND * | stats by (status.code) rate() as value`)
 
 	// Multiple by fields
 	f(`{} | avg_over_time(duration) | by(resource.service.name, span.http.method)`,
-		`{resource_attr:service.name!=""} AND * | stats by ("resource_attr:service.name", "span_attr:http.method") avg(duration) as value`)
+		`{resource.attribute.service.name!=""} AND * | stats by (resource.attribute.service.name, span.attribute.http.method) avg(duration) as value`)
 
 	// Quantile with by
 	f(`{} | quantile_over_time(duration, 0.5) | by(resource.service.name)`,
-		`{resource_attr:service.name!=""} AND * | stats by ("resource_attr:service.name") quantile(0.5, duration) as p_0`)
+		`{resource.attribute.service.name!=""} AND * | stats by (resource.attribute.service.name) quantile(0.5, duration) as p_0`)
 	// Multi-quantile with by
 	f(`{} | quantile_over_time(duration, 0.5, 0.9) | by(resource.service.name)`,
-		`{resource_attr:service.name!=""} AND * | stats by ("resource_attr:service.name") quantile(0.5, duration) as p_0, quantile(0.9, duration) as p_1`)
+		`{resource.attribute.service.name!=""} AND * | stats by (resource.attribute.service.name) quantile(0.5, duration) as p_0, quantile(0.9, duration) as p_1`)
 
 	// Complex: filter + aggregation + by
 	f(`{resource.attr_name = "api"} | max_over_time(span.http.status_code) | by(resource.service.name)`,
-		`{resource_attr:service.name!=""} AND "resource_attr:attr_name":=api | stats by ("resource_attr:service.name") max("span_attr:http.status_code") as value`)
+		`{resource.attribute.service.name!=""} AND resource.attribute.attr_name:=api | stats by (resource.attribute.service.name) max(span.attribute.http.status_code) as value`)
 
 	// Complex: stream filter
 	f(`{resource.service.name = "api"} | max_over_time(span.http.status_code) | by(resource.service.name)`,
-		`{resource_attr:service.name!=""} AND {"resource_attr:service.name"=api} | stats by ("resource_attr:service.name") max("span_attr:http.status_code") as value`)
+		`{resource.attribute.service.name!=""} AND {resource.attribute.service.name=api} | stats by (resource.attribute.service.name) max(span.attribute.http.status_code) as value`)
 
 }
 
@@ -194,10 +194,10 @@ func TestTranslateMetricsQueryCompare(t *testing.T) {
 	if !tr.isCompare {
 		t.Fatal("expected isCompare=true")
 	}
-	if tr.baseFilter != `{resource_attr:service.name!=""} AND *` {
+	if tr.baseFilter != `{resource.attribute.service.name!=""} AND *` {
 		t.Fatalf("expected baseFilter=*; got %q", tr.baseFilter)
 	}
-	if !strings.Contains(tr.compareFilter, "status_code") {
+	if !strings.Contains(tr.compareFilter, "status.code") {
 		t.Fatalf("expected status_code in compareFilter; got %q", tr.compareFilter)
 	}
 	if tr.topN != 10 {
@@ -209,8 +209,8 @@ func TestTranslateMetricsQueryCompare(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %s", err)
 	}
-	if !strings.Contains(tr.baseFilter, "resource_attr:service.name") {
-		t.Fatalf("expected resource_attr in baseFilter; got %q", tr.baseFilter)
+	if !strings.Contains(tr.baseFilter, "resource.attribute.service.name") {
+		t.Fatalf("expected resource.attribute.service.name in baseFilter; got %q", tr.baseFilter)
 	}
 	if !strings.Contains(tr.compareFilter, "duration") {
 		t.Fatalf("expected duration in compareFilter; got %q", tr.compareFilter)

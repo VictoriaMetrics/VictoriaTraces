@@ -415,7 +415,7 @@ func decodeEvent(src []byte, fs *logstorage.Fields, fb *fmtBuffer, eventIdx int)
 	//	uint32 dropped_attributes_count = 4;
 	//}
 	var fc easyproto.FieldContext
-	eventFieldSuffix := ":" + strconv.Itoa(eventIdx)
+	eventFieldSuffix := pb.IndexSeparator + strconv.Itoa(eventIdx)
 	for len(src) > 0 {
 		src, err = fc.NextField(src)
 		if err != nil {
@@ -467,7 +467,7 @@ func decodeLink(src []byte, fs *logstorage.Fields, fb *fmtBuffer, linkIdx int) (
 	//	fixed32 flags = 6;
 	//}
 	var fc easyproto.FieldContext
-	linkFieldSuffix := ":" + strconv.Itoa(linkIdx)
+	linkFieldSuffix := pb.IndexSeparator + strconv.Itoa(linkIdx)
 	for len(src) > 0 {
 		src, err = fc.NextField(src)
 		if err != nil {

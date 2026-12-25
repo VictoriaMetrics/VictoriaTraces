@@ -351,7 +351,7 @@ type searchTagResult struct {
 
 // intrinsicTags is the static set of intrinsic span attributes advertised under
 // the "intrinsic" scope of /api/v2/search/tags, matching Tempo. Intrinsics have
-// no attribute prefix (unlike resource_attr:/span_attr:) so they are not
+// no attribute prefix (unlike resource.attribute./span.attribute.) so they are not
 // discovered by the field_names scan; without this list they never appear in
 // Grafana Traces Drilldown's attribute breakdown. Only intrinsics that
 // VictoriaTraces can filter and group by are listed, so every advertised tag
@@ -390,17 +390,17 @@ func searchTags(ctx context.Context, cp *tracecommon.CommonParams, traceQLStr st
 	pipeLimit := limit
 	switch scope {
 	case "instrumentation":
-		scopes = fmt.Sprintf(`| filter name:"%s:"*`, otelpb.InstrumentationScopeAttrPrefix)
+		scopes = fmt.Sprintf(`| filter name:"%s"*`, otelpb.InstrumentationScopeAttrPrefix)
 	case "resource":
-		scopes = fmt.Sprintf(`| filter name:"%s:"*`, otelpb.ResourceAttrPrefix)
+		scopes = fmt.Sprintf(`| filter name:"%s"*`, otelpb.ResourceAttrPrefix)
 	case "span":
-		scopes = fmt.Sprintf(`| filter name:"%s:"*`, otelpb.SpanAttrPrefixField)
+		scopes = fmt.Sprintf(`| filter name:"%s"*`, otelpb.SpanAttrPrefixField)
 	case "event":
-		//scopes = fmt.Sprintf(`| filter name:"%s:"*`, otelpb.EventPrefix+otelpb.EventAttrPrefix)
+		//scopes = fmt.Sprintf(`| filter name:"%s"*`, otelpb.EventPrefix+otelpb.EventAttrPrefix)
 		return nil, errors.New("scope: event is not supported yet")
 	case "link":
 		return nil, errors.New("scope: link is not supported yet")
-		//scopes = fmt.Sprintf(`| filter name:"%s:"*`, otelpb.LinkPrefix+otelpb.LinkAttrPrefix)
+		//scopes = fmt.Sprintf(`| filter name:"%s"*`, otelpb.LinkPrefix+otelpb.LinkAttrPrefix)
 	case "intrinsic":
 		// Intrinsics are a fixed set independent of ingested data, so there is no
 		// need to scan field names — return the static list directly.
@@ -460,10 +460,10 @@ func searchTags(ctx context.Context, cp *tracecommon.CommonParams, traceQLStr st
 			result.instrumentationScopeTagList = appendNoExceedN(result.instrumentationScopeTagList, fieldNames[i][len(otelpb.InstrumentationScopeAttrPrefix):], int64(limit))
 		} else {
 			// strings.HasPrefix(fieldNames[i], otelpb.LinkPrefix+otelpb.LinkAttrPrefix) || strings.HasPrefix(fieldNames[i], otelpb.EventPrefix+otelpb.EventAttrPrefix)
-			//lIdx := strings.LastIndex(fieldNames[i], ":")
+			//lIdx := strings.LastIndex(fieldNames[i], otelpb.IndexSeparator)
 			//result.linkTagList = appendNoExceedN(result.linkTagList, fieldNames[i][len(otelpb.LinkPrefix+otelpb.LinkAttrPrefix):lIdx], limit)
 
-			//lIdx := strings.LastIndex(fieldNames[i], ":")
+			//lIdx := strings.LastIndex(fieldNames[i], otelpb.IndexSeparator)
 			//result.eventTagList = appendNoExceedN(result.eventTagList, fieldNames[i][len(otelpb.EventPrefix+otelpb.EventAttrPrefix):lIdx], limit)
 			// todo wait until LogsQL support search across fields.
 			continue

@@ -12,15 +12,15 @@ export const searchExamples: QueryExamplesSection = {
     },
     {
       title: "Filter by Service",
-      pattern: "resource_attr:service.name:=\"<service>\"",
-      query: "resource_attr:service.name:=\"checkout-service\"",
+      pattern: "resource.attribute.service.name:=\"<service>\"",
+      query: "resource.attribute.service.name:=\"checkout-service\"",
       description: "Find spans produced by a specific service",
       docAnchor: "exact-filter"
     },
     {
       title: "Filter by Multiple Services",
-      pattern: "resource_attr:service.name:in(\"<s1>\", ..., \"<sN>\")",
-      query: "resource_attr:service.name:in(\"checkout-service\", \"payment-service\")",
+      pattern: "resource.attribute.service.name:in(\"<s1>\", ..., \"<sN>\")",
+      query: "resource.attribute.service.name:in(\"checkout-service\", \"payment-service\")",
       description: "Find spans produced by any of several services",
       docAnchor: "multi-exact-filter"
     },
