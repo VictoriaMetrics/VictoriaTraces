@@ -26,7 +26,7 @@ export default function AttributesTable({ data }: AttributesTableProps) {
         return (
           <div
             className="vm-trace-attributes__row"
-            // eslint-disable-next-line @eslint-react/no-array-index-key -- resource_attr:/span_attr: keys are stripped to the same suffix and can collide; index is a stable tie-breaker for the whole-list-replace render
+            // eslint-disable-next-line @eslint-react/no-array-index-key -- resource.attribute./span.attribute. keys are stripped to the same suffix and can collide; index is a stable tie-breaker for the whole-list-replace render
             key={`${row.key}-${i}`}
           >
             <span className="vm-trace-attributes__key-icon"><LabelIcon /></span>

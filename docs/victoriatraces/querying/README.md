@@ -176,11 +176,11 @@ The `/select/jaeger/api/traces` HTTP endpoint in VictoriaTraces provides `tags` 
 
 To filter traces by **span attributes**, simply fill multiple `<span_attribute_name>=<attribute_value>` pairs joined by a space(` `).
 
-To filter traces by **resource attributes**, add `resource_attr:` prefix to the attribute name (`resource_attr:<resource_attribute_name>=<attribute_value>`).
+To filter traces by **resource attributes**, add `resource.attribute.` prefix to the attribute name (`resource.attribute.<resource_attribute_name>=<attribute_value>`).
 
-Similarly, to filter traces by **instrumentation scope attributes**, add `scope_attr:` prefix to the attribute name (`scope_attr:<resource_attribute_name>=<attribute_value>`).
+Similarly, to filter traces by **instrumentation scope attributes**, add `scope.attribute.` prefix to the attribute name (`scope.attribute.<resource_attribute_name>=<attribute_value>`).
 
-> In VictoriaTraces' Jaeger APIs, the instrumentation scope attributes will appear as span attributes with the `scope_attr:` prefix prepended. So they're fine to use as they are.
+> In VictoriaTraces' Jaeger APIs, the instrumentation scope attributes will appear as span attributes with the `scope.attribute.` prefix prepended. So they're fine to use as they are.
 
 For example, for the following trace span:
 
@@ -215,8 +215,8 @@ Some valid filter examples:
 
 - Single span attribute filter: `error=unset`
 - Multiple span attribute filters: `error=unset otel.scope.name=redis-manual`
-- Single resource attribute filter: `resource_attr:telemetry.sdk.language=go`
-- Span attribute and resource attribute filters: `span.kind=client resource_attr:os.type=linux`
+- Single resource attribute filter: `resource.attribute.telemetry.sdk.language=go`
+- Span attribute and resource attribute filters: `span.kind=client resource.attribute.os.type=linux`
 - Multiple regex filters: `span.kind=~cli.* http.status_code:~^2`
 
 Note that the examples are for user input on the Jaeger frontend, which parses and sends the request in JSON format later.
@@ -305,12 +305,12 @@ VictoriaTraces accepts the following formats for the `hidden_fields_filters` que
 Make sure that the `hidden_fields_filters` value is properly encoded with [percent encoding](https://en.wikipedia.org/wiki/Percent-encoding).
 
 The attribute/field names **MUST** be consistent with how they are stored in VictoriaTraces. You can see how prefixes are attached to resource attributes and span attributes in [the VictoriaTraces data model](https://docs.victoriametrics.com/victoriatraces/keyconcepts/#data-model).
-Typically, resource attributes carry the prefix `resource_attr:`, and span attributes carry the prefix `span_attr:`.
+Typically, resource attributes carry the prefix `resource.attribute.`, and span attributes carry the prefix `span.attribute.`.
 
 An **example** to config `hidden_fields_filters` with Grafana Jaeger datasource could be:
 
 ```
-http://<victoria-traces>:10428/select/jaeger?hidden_fields_filters=resource_attr%3Atelemetry.sdk.name
+http://<victoria-traces>:10428/select/jaeger?hidden_fields_filters=resource.attribute.telemetry.sdk.name
 ```
 
 This will hide resource attribute `telemetry.sdk.name` in the Jaeger APIs.

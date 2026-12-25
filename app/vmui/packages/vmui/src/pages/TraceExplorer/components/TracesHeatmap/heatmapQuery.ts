@@ -91,7 +91,7 @@ export function buildHeatmapTracesQuery(
 export function buildHeatmapErrorsQuery(
   filterQuery: string, extraFilters: string[], startNs: bigint, endNs: bigint
 ): string {
-  return buildHeatmapTracesQuery(filterQuery, [...extraFilters, `status_code:="${ERROR_STATUS_CODE}"`], startNs, endNs);
+  return buildHeatmapTracesQuery(filterQuery, [...extraFilters, `status.code:="${ERROR_STATUS_CODE}"`], startNs, endNs);
 }
 
 export function parseHeatmapRows(rows: HeatmapStatsRow[], periodStartNs: bigint, periodEndNs: bigint): number[][] {

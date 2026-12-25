@@ -130,9 +130,9 @@ groups:
     interval: 5m
     rules:
       - record: nginxRequestCount
-        expr: 'env: "test" AND resource_attr:service.name: "nginx" | stats count(*) as requests'
+        expr: 'env: "test" AND resource.attribute.service.name: "nginx" | stats count(*) as requests'
       - record: prodRequestCount
-        expr: 'env: "prod" | stats by (resource_attr:service.name) count(*) as requests'
+        expr: 'env: "prod" | stats by (resource.attribute.service.name) count(*) as requests'
 ```
 
 ## Time filter

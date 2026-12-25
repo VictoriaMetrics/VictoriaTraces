@@ -89,7 +89,7 @@ func pushFieldsFromSpan(span *otelpb.Span, scopeCommonFields []logstorage.Field,
 			continue
 		}
 		eventFieldPrefix := otelpb.EventPrefix
-		eventFieldSuffix := ":" + strconv.Itoa(idx)
+		eventFieldSuffix := otelpb.IndexSeparator + strconv.Itoa(idx)
 		fields = append(fields,
 			logstorage.Field{Name: eventFieldPrefix + otelpb.EventTimeUnixNanoField + eventFieldSuffix, Value: strconv.FormatUint(event.TimeUnixNano, 10)},
 			logstorage.Field{Name: eventFieldPrefix + otelpb.EventNameField + eventFieldSuffix, Value: event.Name},
@@ -104,7 +104,7 @@ func pushFieldsFromSpan(span *otelpb.Span, scopeCommonFields []logstorage.Field,
 			continue
 		}
 		linkFieldPrefix := otelpb.LinkPrefix
-		linkFieldSuffix := ":" + strconv.Itoa(idx)
+		linkFieldSuffix := otelpb.IndexSeparator + strconv.Itoa(idx)
 		fields = append(fields,
 			logstorage.Field{Name: linkFieldPrefix + otelpb.LinkTraceIDField + linkFieldSuffix, Value: link.TraceID},
 			logstorage.Field{Name: linkFieldPrefix + otelpb.LinkSpanIDField + linkFieldSuffix, Value: link.SpanID},

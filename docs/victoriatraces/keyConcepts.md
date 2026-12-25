@@ -108,7 +108,7 @@ And here's how this trace span looks like in VictoriaTraces:
   {
   "_time": "2025-06-16T03:26:48.796828584Z",
   "_stream_id": "00000000000000006fc12c07dedb6f693e73fc7b11b943e6",
-  "_stream": "{name=\"tcp.connect\",resource_attr:service.name=\"payment\"}",
+  "_stream": "{name=\"tcp.connect\",resource.attribute.service.name=\"payment\"}",
   "_msg": "-",
   "dropped_attributes_count": "0",
   "dropped_events_count": "0",
@@ -116,40 +116,40 @@ And here's how this trace span looks like in VictoriaTraces:
   "flags": "0",
   "kind": "1",
   "name": "tcp.connect",
-  "resource_attr:container.id": "18ee03279d38ed0e0eedad037c260df78dfc3323aa662ca14a2d38fcc8bf3762",
-  "resource_attr:host.arch": "arm64",
-  "resource_attr:host.name": "18ee03279d38",
-  "resource_attr:os.type": "linux",
-  "resource_attr:os.version": "6.10.14-linuxkit",
-  "resource_attr:process.command": "/usr/src/app/index.js",
-  "resource_attr:process.command_args": "[\"/usr/local/bin/node\",\"--require\",\"./opentelemetry.js\",\"/usr/src/app/index.js\"]",
-  "resource_attr:process.executable.name": "node",
-  "resource_attr:process.executable.path": "/usr/local/bin/node",
-  "resource_attr:process.owner": "node",
-  "resource_attr:process.pid": "17",
-  "resource_attr:process.runtime.description": "Node.js",
-  "resource_attr:process.runtime.name": "nodejs",
-  "resource_attr:process.runtime.version": "22.16.0",
-  "resource_attr:service.name": "payment",
-  "resource_attr:service.namespace": "opentelemetry-demo",
-  "resource_attr:service.version": "2.0.2",
-  "resource_attr:telemetry.sdk.language": "nodejs",
-  "resource_attr:telemetry.sdk.name": "opentelemetry",
-  "resource_attr:telemetry.sdk.version": "1.30.1",
-  "scope_name": "@opentelemetry/instrumentation-net",
-  "scope_version": "0.43.1",
-  "span_attr:net.transport": "ip_tcp",
+  "resource.attribute.container.id": "18ee03279d38ed0e0eedad037c260df78dfc3323aa662ca14a2d38fcc8bf3762",
+  "resource.attribute.host.arch": "arm64",
+  "resource.attribute.host.name": "18ee03279d38",
+  "resource.attribute.os.type": "linux",
+  "resource.attribute.os.version": "6.10.14-linuxkit",
+  "resource.attribute.process.command": "/usr/src/app/index.js",
+  "resource.attribute.process.command_args": "[\"/usr/local/bin/node\",\"--require\",\"./opentelemetry.js\",\"/usr/src/app/index.js\"]",
+  "resource.attribute.process.executable.name": "node",
+  "resource.attribute.process.executable.path": "/usr/local/bin/node",
+  "resource.attribute.process.owner": "node",
+  "resource.attribute.process.pid": "17",
+  "resource.attribute.process.runtime.description": "Node.js",
+  "resource.attribute.process.runtime.name": "nodejs",
+  "resource.attribute.process.runtime.version": "22.16.0",
+  "resource.attribute.service.name": "payment",
+  "resource.attribute.service.namespace": "opentelemetry-demo",
+  "resource.attribute.service.version": "2.0.2",
+  "resource.attribute.telemetry.sdk.language": "nodejs",
+  "resource.attribute.telemetry.sdk.name": "opentelemetry",
+  "resource.attribute.telemetry.sdk.version": "1.30.1",
+  "scope.name": "@opentelemetry/instrumentation-net",
+  "scope.version": "0.43.1",
+  "span.attribute.net.transport": "ip_tcp",
   "duration": "16828584",
   "end_time_unix_nano": "1750044408796828584",
   "parent_span_id": "3ea61f2d2a5a003d",
-  "span_attr:net.host.ip": "172.18.0.14",
-  "span_attr:net.host.port": "50722",
-  "span_attr:net.peer.ip": "169.254.169.254",
-  "span_attr:net.peer.name": "169.254.169.254",
-  "span_attr:net.peer.port": "80",
+  "span.attribute.net.host.ip": "172.18.0.14",
+  "span.attribute.net.host.port": "50722",
+  "span.attribute.net.peer.ip": "169.254.169.254",
+  "span.attribute.net.peer.name": "169.254.169.254",
+  "span.attribute.net.peer.port": "80",
   "span_id": "2a1f3c4bda1d0e43",
   "start_time_unix_nano": "1750044408780000000",
-  "status_code": "0",
+  "status.code": "0",
   "trace_id": "769d28c4b8633dc9de2cc421d1a1616f"
 }
 ```
@@ -161,8 +161,9 @@ And here's how this trace span looks like in VictoriaTraces:
 There are some special mappings when transforming a trace span into VictoriaTraces data model:
 
 1. Empty attribute values in trace spans are replaced with `-`.
-2. Resource, scope and span attributes are stored with corresponding prefixes `resource_attr`, `scope_attr` and `span_attr:` accordingly.
-3. For some attributes within a list (event list, link list in span), a corresponding prefix and index suffix (such as `event:<event_field>:0` and `event:event_attr:<event_attribute_name>:0`) is added.
+2. Resource, scope and span attributes are stored with corresponding prefixes `resource.attribute.`, `scope.attribute.` and `span.attribute.` accordingly.
+   Instrumentation scope name/version and span status are stored as `scope.name`, `scope.version`, `status.code` and `status.message`.
+3. For some attributes within a list (event list, link list in span), a corresponding prefix and index suffix (such as `event.<event_field>.0` and `event.attribute.<event_attribute_name>.0`, or `link.<link_field>.0` and `link.attribute.<link_attribute_name>.0`) is added.
 4. The `duration` field does not exist in the OTLP request, but for query efficiency, it's calculated during ingestion and stored as a separated field.
 
 VictoriaTraces automatically indexes all the fields for ingested trace spans.
@@ -203,7 +204,7 @@ Every ingested trace span is associated with a trace span stream. Every trace sp
 * `_stream` - this field contains stream labels in the format similar to [labels in Prometheus metrics](https://docs.victoriametrics.com/victoriametrics/keyconcepts/#labels):
 
   ```
-  {resource_attr:service_name="svc name", name="span name"}
+  {resource.attribute.service.name="svc name", name="span name"}
   ```
 
   The `_stream` field can be searched with [stream filters](https://docs.victoriametrics.com/victorialogs/logsql/#stream-filter).
@@ -232,6 +233,6 @@ This can help narrowing down and eliminating high-cardinality fields from [trace
 ### Other fields
 
 Every ingested trace span may contain arbitrary number of [fields](#data-model) additionally to [`_time`](#time-field).
-For example, `name`, `span_attr:ip`, `span_attr:port`, etc. Such fields can be used for simplifying and optimizing [search queries](https://docs.victoriametrics.com/victorialogs/logsql/).
+For example, `name`, `span.attribute.ip`, `span.attribute.port`, etc. Such fields can be used for simplifying and optimizing [search queries](https://docs.victoriametrics.com/victorialogs/logsql/).
 
 See [LogsQL docs](https://docs.victoriametrics.com/victorialogs/logsql/) for more details.

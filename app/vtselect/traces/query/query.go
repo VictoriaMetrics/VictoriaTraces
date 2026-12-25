@@ -37,8 +37,8 @@ type TraceQueryParam struct {
 func GetServiceNameList(ctx context.Context, cp *tracecommon.CommonParams) ([]string, error) {
 	currentTime := time.Now()
 
-	// query: _time:[start, end] {resource_attr:service.name!=""}
-	qStr := `{resource_attr:service.name!=""}`
+	// query: _time:[start, end] {resource.attribute.service.name!=""}
+	qStr := `{` + otelpb.ResourceAttrServiceName + `!=""}`
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, currentTime.UnixNano())
 	if err != nil {
 		return nil, fmt.Errorf("cannot parse query [%s]: %s", qStr, err)
@@ -66,7 +66,7 @@ func GetServiceNameList(ctx context.Context, cp *tracecommon.CommonParams) ([]st
 func GetSpanNameList(ctx context.Context, cp *tracecommon.CommonParams, serviceName string) ([]string, error) {
 	currentTime := time.Now()
 
-	// query: _time:[start, end] {"resource_attr:service.name"=serviceName}
+	// query: _time:[start, end] {"resource.attribute.service.name"=serviceName}
 	qStr := fmt.Sprintf("_stream:{%s=%q}", otelpb.ResourceAttrServiceName, serviceName)
 	q, err := logstorage.ParseQueryAtTimestamp(qStr, currentTime.Unix())
 	if err != nil {
@@ -139,7 +139,7 @@ func GetTrace(ctx context.Context, cp *tracecommon.CommonParams, traceID string)
 func GetTraceList(ctx context.Context, cp *tracecommon.CommonParams, param *TraceQueryParam) ([]string, []*tracecommon.Row, error) {
 	currentTime := time.Now()
 
-	// query 1: {resource_attr:service.name!=""} AND filter_conditions | last 1 by (_time) partition by (trace_id) | fields _time, trace_id | sort by (_time) desc
+	// query 1: {resource.attribute.service.name!=""} AND filter_conditions | last 1 by (_time) partition by (trace_id) | fields _time, trace_id | sort by (_time) desc
 	traceIDs, startTime, err := getTraceIDList(ctx, cp, param)
 	if err != nil {
 		return nil, nil, fmt.Errorf("get trace id error: %w", err)
@@ -219,8 +219,8 @@ func GetTraceList(ctx context.Context, cp *tracecommon.CommonParams, param *Trac
 // It also returns the earliest start time of these traces, to help reducing the time range for spans search.
 func getTraceIDList(ctx context.Context, cp *tracecommon.CommonParams, param *TraceQueryParam) ([]string, time.Time, error) {
 	currentTime := time.Now()
-	// query: {resource_attr:service.name!=""} AND <filter> | last 1 by (_time) partition by (trace_id) | fields _time, trace_id | sort by (_time) desc
-	qStr := `{resource_attr:service.name!=""} `
+	// query: {resource.attribute.service.name!=""} AND <filter> | last 1 by (_time) partition by (trace_id) | fields _time, trace_id | sort by (_time) desc
+	qStr := `{` + otelpb.ResourceAttrServiceName + `!=""} `
 	if param.ServiceName != "" {
 		qStr += fmt.Sprintf("AND _stream:{"+otelpb.ResourceAttrServiceName+"=%q} ", param.ServiceName)
 	}
@@ -605,7 +605,7 @@ func GetServiceGraphTimeRange(ctx context.Context, tenantID logstorage.TenantID,
 		TenantIDs: []logstorage.TenantID{tenantID},
 	}
 
-	// (NOT parent_span_id:"") AND (kind:~"2|5")  | fields parent_span_id, resource_attr:service.name | rename parent_span_id as span_id, resource_attr:service.name as child
+	// (NOT parent_span_id:"") AND (kind:~"2|5")  | fields parent_span_id, resource.attribute.service.name | rename parent_span_id as span_id, resource.attribute.service.name as child
 	qStrChildSpans := fmt.Sprintf(
 		`(NOT %s:"") AND (%s:~"%d|%d")  | fields %s, %s | rename %s as %s, %s as %s`,
 		otelpb.ParentSpanIDField, // parent span id not empty means this span is a child span.
@@ -619,7 +619,7 @@ func GetServiceGraphTimeRange(ctx context.Context, tenantID logstorage.TenantID,
 		otelpb.ResourceAttrServiceName,
 		otelpb.ServiceGraphChildFieldName,
 	)
-	// (NOT span_id:"") AND (kind:~"3|4")  | fields span_id, resource_attr:service.name | rename resource_attr:service.name as parent
+	// (NOT span_id:"") AND (kind:~"3|4")  | fields span_id, resource.attribute.service.name | rename resource.attribute.service.name as parent
 	qStrParentSpans := fmt.Sprintf(
 		`(NOT %s:"") AND (%s:~"%d|%d") | fields %s, %s | rename %s as %s`,
 		otelpb.SpanIDField, // Any span could be a parent span, as long as it has a span ID.
@@ -703,7 +703,7 @@ func GetServiceDBGraphTimeRange(ctx context.Context, tenantID logstorage.TenantI
 		TenantIDs: []logstorage.TenantID{tenantID},
 	}
 
-	// (NOT "span_attr:db.system.name": "") AND (kind:3) | fields resource_attr:service.name, span_attr:db.system.name | rename resource_attr:service.name as parent, span_attr:db.system.name as child | stats by (parent, child) count() callCount
+	// (NOT "span.attribute.db.system.name": "") AND (kind:3) | fields resource.attribute.service.name, span.attribute.db.system.name | rename resource.attribute.service.name as parent, span.attribute.db.system.name as child | stats by (parent, child) count() callCount
 	qStr := fmt.Sprintf(
 		`(NOT "%s":"") AND (%s:%d) | fields %s, %s | rename %s as %s, %s as %s | stats by (%s, %s) count() %s`,
 		// filters
