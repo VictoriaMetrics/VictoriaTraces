@@ -66,11 +66,11 @@ func TestParseQuery(t *testing.T) {
 	}
 
 	// normal queries
-	f(`{ac.name=~".*frontend.*" && name = "POST /api/orders"} && {ac.nn="sdf"} || {ac.nn="sdf"}`, `(ac.name:~".*frontend.*" and {name="POST /api/orders"} and ac.nn:=sdf or ac.nn:=sdf)`)
-	f(`(({a=b && a=c} || {a=d}) && {a=e})`, `(a:=b and a:=c or a:=d) and a:=e`)
+	f(`{ac.name=~".*frontend.*" && name = "POST /api/orders"} && {ac.nn="sdf"} || {ac.nn="sdf"}`, `((ac.name:~".*frontend.*" and {name="POST /api/orders"} or ac.nn:=sdf) and trace_id:in({"resource_attr:service.name"!=""} and ac.name:~".*frontend.*" and {name="POST /api/orders"} | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and ac.nn:=sdf | fields trace_id) or ac.nn:=sdf)`)
+	f(`(({a=b && a=c} || {a=d}) && {a=e})`, `((a:=b and a:=c or a:=d) or a:=e) and trace_id:in({"resource_attr:service.name"!=""} and (a:=b and a:=c or a:=d) | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and a:=e | fields trace_id)`)
 	f(`{nestedSetParent<0 && true}`, `parent_span_id:="" and *`)
 	f(`{nestedSetParent<0 && true && status=error}`, `parent_span_id:="" and * and status_code:=2`)
-	f(`{} && {nestedSetParent<0 && true && "span.app.ads.ad_request_type" != "nil"}`, `* and parent_span_id:="" and * and "span_attr:app.ads.ad_request_type":*`)
+	f(`{} && {nestedSetParent<0 && true && "span.app.ads.ad_request_type" != "nil"}`, `parent_span_id:="" and * and "span_attr:app.ads.ad_request_type":*`)
 	f(`{ span.http.request_content_length > 10} | select(span.http.request_content_length) | by(span.http.request_content_length, span.http.request_content_length2) | sum(other_field) > 2m`, `"span_attr:http.request_content_length":>10 | select(span.http.request_content_length) | by(span.http.request_content_length, span.http.request_content_length2) | sum(other_field) > 2m`)
 	f(`{(a=b && c=d && c=d)}`, `a:=b and c:=d and c:=d`)
 	f(`{span.http.status_code = "200"}`, `"span_attr:http.status_code":=200`)
@@ -110,6 +110,42 @@ func TestParseQuery(t *testing.T) {
 
 	// Regex match operator `=~` must become LogsQL `~` (not `=~`).
 	f(`{resource.host.name =~ "kimi-k2-a.*"}`, `"resource_attr:host.name":~"kimi-k2-a.*"`)
+
+	// && between spansets must be satisfied by the trace, while && inside a spanset must be satisfied by a single span.
+	// See https://github.com/VictoriaMetrics/VictoriaTraces/issues/324
+	f(`{span.a="x" && span.b="y"}`, `"span_attr:a":=x and "span_attr:b":=y`)
+	f(`{span.a="x"} && {span.b="y"}`, `("span_attr:a":=x or "span_attr:b":=y) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id)`)
+	f(`{span.a="x"} && {span.b="y"} && {span.c="z"}`, `("span_attr:a":=x or "span_attr:b":=y or "span_attr:c":=z) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)`)
+	f(`({span.a="x"} || {span.b="y"}) && {span.c="z"}`, `(("span_attr:a":=x or "span_attr:b":=y) or "span_attr:c":=z) and trace_id:in({"resource_attr:service.name"!=""} and ("span_attr:a":=x or "span_attr:b":=y) | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)`)
+	f(`{} && {}`, `*`)
+	f(`{} && {span.a="x"}`, `"span_attr:a":=x`)
+	f(`{span.a="x"} && {traceDuration>10ms}`, `"span_attr:a":=x | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :> 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
+}
+
+func TestQueryFilterString(t *testing.T) {
+	f := func(s, expect string) {
+		t.Helper()
+		q, err := ParseQuery(s)
+		if err != nil {
+			t.Fatalf("unexpected error: %s", err)
+		}
+		if got := q.FilterString(); got != expect {
+			t.Fatalf("unexpected filter for %q; got %q; want %q", s, got, expect)
+		}
+	}
+
+	f(`{}`, `*`)
+	f(`{span.a="x" && span.b="y"}`, `"span_attr:a":=x and "span_attr:b":=y`)
+	f(`{span.a="x"} || {span.b="y"}`, `("span_attr:a":=x or "span_attr:b":=y)`)
+
+	// trace-level conditions must be dropped at any level.
+	f(`{} && {}`, `*`)
+	f(`{} && {span.a="x"}`, `"span_attr:a":=x`)
+	f(`{span.a="x"} && {span.b="y"}`, `("span_attr:a":=x or "span_attr:b":=y)`)
+	f(`{span.a="x" && span.b="y"} && {span.c="z"}`, `("span_attr:a":=x and "span_attr:b":=y or "span_attr:c":=z)`)
+	f(`({span.a="x"} && {span.b="y"}) || {span.c="z"}`, `(("span_attr:a":=x or "span_attr:b":=y) or "span_attr:c":=z)`)
+	f(`({span.a="x"} && {span.b="y"}) && {span.c="z"}`, `(("span_attr:a":=x or "span_attr:b":=y) or "span_attr:c":=z)`)
+	f(`{span.a="x"} && {traceDuration>10ms}`, `"span_attr:a":=x`)
 }
 
 // TestParseQueryInvalid asserts that malformed inputs return an error

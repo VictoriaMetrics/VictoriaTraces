@@ -48,8 +48,11 @@ func (q *Query) String() string {
 
 // FilterString returns string representation for the simple filters for q.
 // complex join condition and pipe will not be included.
+//
+// Conditions on the whole trace such as `{...} && {...}` are not included too,
+// so the returned filter must be applied only to traces, which already match q.
 func (q *Query) FilterString() string {
-	return q.f.String()
+	return dropTraceConditions(q.f).String()
 }
 
 // HasPipe indicates whether this query contains only filter(s), or contains filter(s) along with pipe(s).
@@ -282,6 +285,11 @@ func parseFilterAnd(lex *lexer, fieldName string) (filter, error) {
 		case lex.isKeyword("", "}", "||", ")", "|"):
 			if len(filters) == 1 {
 				return filters[0], nil
+			}
+			if slices.ContainsFunc(filters, isSpansetFilter) {
+				return &filterSpansetAnd{
+					filters: filters,
+				}, nil
 			}
 			fa := &filterAnd{
 				filters: filters,

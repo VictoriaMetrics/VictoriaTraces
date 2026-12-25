@@ -6,6 +6,8 @@ import (
 
 // filterAnd contains filters joined by AND operator.
 //
+// All the filters must match the same span. See filterSpansetAnd for `{...} && {...}`.
+//
 // It is expressed as `f1 AND f2 ... AND fN` in LogsQL.
 type filterAnd struct {
 	filters []filter
