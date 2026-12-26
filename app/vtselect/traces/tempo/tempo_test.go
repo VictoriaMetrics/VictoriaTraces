@@ -9,6 +9,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/VictoriaMetrics/VictoriaLogs/lib/logstorage"
+
+	"github.com/VictoriaMetrics/VictoriaTraces/app/vtselect/traces/tracecommon"
 	otelpb "github.com/VictoriaMetrics/VictoriaTraces/lib/protoparser/opentelemetry/pb"
 )
 
@@ -311,4 +314,45 @@ func TestSearchResponseJSON(t *testing.T) {
 	if compactExpect.String() != compactResponse.String() {
 		t.Fatalf("got %q; want %q", compactResponse.String(), compactExpect.String())
 	}
+}
+
+// TestSummarySearchTracesResultDuration verifies that the trace start and end time cover all the spans of the trace,
+// no matter in which order the spans are read from the storage.
+func TestSummarySearchTracesResultDuration(t *testing.T) {
+	newRow := func(spanID, parentSpanID, serviceName, start, end string) *tracecommon.Row {
+		return &tracecommon.Row{
+			Fields: []logstorage.Field{
+				{Name: otelpb.TraceIDField, Value: "0a0b"},
+				{Name: otelpb.SpanIDField, Value: spanID},
+				{Name: otelpb.ParentSpanIDField, Value: parentSpanID},
+				{Name: otelpb.ResourceAttrServiceName, Value: serviceName},
+				{Name: otelpb.StartTimeUnixNanoField, Value: start},
+				{Name: otelpb.EndTimeUnixNanoField, Value: end},
+			},
+		}
+	}
+
+	f := func(rows ...*tracecommon.Row) {
+		t.Helper()
+		result, err := summarySearchTracesResult(context.Background(), rows, 3)
+		if err != nil {
+			t.Fatalf("unexpected error: %s", err)
+		}
+		if len(result) != 1 {
+			t.Fatalf("unexpected number of traces; got %d; want 1", len(result))
+		}
+		rootSpan := result[0].rootSpan
+		if rootSpan.serviceName != "web" {
+			t.Fatalf("unexpected root service name; got %q; want %q", rootSpan.serviceName, "web")
+		}
+		if rootSpan.startTimeUnixNano != 1000 || rootSpan.endTimeUnixNano != 6000 {
+			t.Fatalf("unexpected trace time range; got [%d, %d]; want [1000, 6000]", rootSpan.startTimeUnixNano, rootSpan.endTimeUnixNano)
+		}
+	}
+
+	// the child span ends after the root span, for example, a background job started by the request.
+	root := newRow("01", "", "web", "1000", "2000")
+	child := newRow("02", "01", "worker", "1500", "6000")
+	f(root, child)
+	f(child, root)
 }

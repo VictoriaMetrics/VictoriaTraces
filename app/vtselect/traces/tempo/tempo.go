@@ -680,7 +680,11 @@ func summarySearchTracesResult(ctx context.Context, rows []*tracecommon.Row, lim
 
 		// if it's the root span
 		if parentSpanID == "" {
+			// keep the time range collected so far, since other spans may start before or end after the root span.
+			startTime, endTime := trace.rootSpan.startTimeUnixNano, trace.rootSpan.endTimeUnixNano
 			trace.rootSpan = span
+			trace.rootSpan.startTimeUnixNano = startTime
+			trace.rootSpan.endTimeUnixNano = endTime
 		}
 		if len(trace.spanSet) < limit {
 			trace.spanSet = append(trace.spanSet, span)
