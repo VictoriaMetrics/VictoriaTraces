@@ -1,7 +1,6 @@
 package traceql
 
 import (
-	"slices"
 	"strings"
 
 	otelpb "github.com/VictoriaMetrics/VictoriaTraces/lib/protoparser/opentelemetry/pb"
@@ -76,7 +75,11 @@ func hasSpansetAnd(f filter) bool {
 	case *filterSpansetAnd:
 		return true
 	case *filterOr:
-		return slices.ContainsFunc(t.filters, hasSpansetAnd)
+		for _, f := range t.filters {
+			if hasSpansetAnd(f) {
+				return true
+			}
+		}
 	}
 	return false
 }
