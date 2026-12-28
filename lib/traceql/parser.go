@@ -289,6 +289,9 @@ func parseFilterAnd(lex *lexer, fieldName string) (filter, error) {
 			fa := &filterAnd{
 				filters: filters,
 			}
+			if lex.isInsideSpanset {
+				return fa, nil
+			}
 			for _, f := range filters {
 				if !isSpansetFilter(f) {
 					return fa, nil
@@ -414,7 +417,10 @@ func parseFilterCurlyBrackets(lex *lexer, fieldName string) (filter, error) {
 		}, nil
 	}
 
+	isInsideSpansetPrev := lex.isInsideSpanset
+	lex.isInsideSpanset = true
 	f, err := parseFilterOr(lex, fieldName)
+	lex.isInsideSpanset = isInsideSpansetPrev
 	if err != nil {
 		return nil, err
 	}
@@ -496,6 +502,10 @@ type lexer struct {
 
 	// isSkippedSpace is set to true if there was a whitespace before the token in s
 	isSkippedSpace bool
+
+	// isInsideSpanset is set to true while parsing the contents of `{...}`,
+	// where all the conditions must be met by a single span.
+	isInsideSpanset bool
 
 	// currentTimestamp is the current timestamp in nanoseconds.
 	//

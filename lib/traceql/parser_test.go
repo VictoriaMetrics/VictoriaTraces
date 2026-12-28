@@ -118,7 +118,9 @@ func TestParseQuery(t *testing.T) {
 	f(`{span.a="x"} && {span.b="y"}`, `("span_attr:a":=x or "span_attr:b":=y) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id)`)
 	f(`{span.a="x"} && {span.b="y"} && {span.c="z"}`, `("span_attr:a":=x or "span_attr:b":=y or "span_attr:c":=z) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)`)
 	f(`({span.a="x"} || {span.b="y"}) && {span.c="z"}`, `(("span_attr:a":=x or "span_attr:b":=y) or "span_attr:c":=z) and trace_id:in({"resource_attr:service.name"!=""} and ("span_attr:a":=x or "span_attr:b":=y) | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)`)
-	f(`({span.a="x"} && {span.b="y"}) && {span.c="z"}`, `(("span_attr:a":=x or "span_attr:b":=y) or "span_attr:c":=z) and trace_id:in({"resource_attr:service.name"!=""} and ("span_attr:a":=x or "span_attr:b":=y) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id) | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)`)
+	f(`({span.a="x"} && {span.b="y"}) && {span.c="z"}`, `(("span_attr:a":=x or "span_attr:b":=y) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id) or "span_attr:c":=z) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)`)
+	f(`(({span.a="x"} && {span.b="y"}) || {span.c="z"}) && {span.a="x"}`, `((("span_attr:a":=x or "span_attr:b":=y) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id) or "span_attr:c":=z) or "span_attr:a":=x) and (trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:b":=y | fields trace_id) or trace_id:in({"resource_attr:service.name"!=""} and "span_attr:c":=z | fields trace_id)) and trace_id:in({"resource_attr:service.name"!=""} and "span_attr:a":=x | fields trace_id)`)
+	f(`{{span.a="x"} && {span.b="y"}}`, `"span_attr:a":=x and "span_attr:b":=y`)
 	f(`{span.a="x"} && span.b="y"`, `"span_attr:a":=x and "span_attr:b":=y`)
 	f(`{} && {}`, `*`)
 	f(`{} && {span.a="x"}`, `"span_attr:a":=x`)
@@ -136,13 +138,15 @@ func TestParseQueryNestedSpansets(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %s", err)
 		}
-		if n := len(q.String()); n > 100_000 {
+		if n := len(q.String()); n > 300_000 {
 			t.Fatalf("too long query for %d nested spansets: %d bytes", depth, n)
 		}
 	}
 
 	f(`(`, ` && {a=b})`)
 	f(`((`, ` && {a=b}) || {c=d})`)
+	f(`{`, ` && {a=b}}`)
+	f(`{(`, ` && {a=b}) && c=d} && {a=b}`)
 }
 
 func TestQueryFilterString(t *testing.T) {
