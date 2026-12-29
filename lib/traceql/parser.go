@@ -35,7 +35,21 @@ func (q *Query) String() string {
 			if duration, ok := tryParseDuration(v); ok {
 				v = strconv.FormatInt(duration, 10)
 			}
-			tFilterStr += fmt.Sprintf("AND duration :%s %s ", tf.op, v)
+			// Before concatenating, ensure duration value is properly formed.
+			// This will catch query injections that are possibly dangerous, such as the ")"
+			// and the "#" in the example below.
+			//
+			// Example:
+			// curl -G 'http://127.0.0.1:10428/select/tempo/api/v2/search/tags' \
+			//  --data-urlencode 'q={ traceDuration > "5s) inner | fields trace_id, span_id #" }' \
+			//  --data-urlencode 'start=1600000000' --data-urlencode 'end=1900000000'
+			//
+			// The "5s) is wrong formating of duration while the # would comment out the remaining parts
+			// of the query being built. So the best way to handle this is to quote the duration value
+			// meaning "5s) inner | fields trace_id, span_id #" means one string value for duration.
+			//
+			// See: https://github.com/VictoriaMetrics/VictoriaTraces/issues/334
+			tFilterStr += fmt.Sprintf("AND duration :%s %s ", tf.op, quoteTokenIfNeeded(v))
 		}
 		s += fmt.Sprintf(` | join by (trace_id) ({trace_id_idx_stream!=""} %s | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`, tFilterStr)
 	}
@@ -457,22 +471,6 @@ func parseFilterCommon(lex *lexer, fieldName string) (filter, error) {
 	phrase, err := lex.nextCompoundToken()
 	if err != nil {
 		return nil, fmt.Errorf("cannot parse token after %q: %w", op, err)
-	}
-
-	// before forming the filters, ensure duration and traceDuration keywords
-	// are properly formed. This will catch query injections that are dangerous
-	//
-	// Example:
-	// curl -G 'http://127.0.0.1:10428/select/tempo/api/v2/search/tags' \
-	//  --data-urlencode 'q={ traceDuration > "5s) inner | fields trace_id, span_id #" }' \
-	//  --data-urlencode 'start=1600000000' --data-urlencode 'end=1900000000'
-	//
-	// The part "5s) is wrong and if not caught on time it wil cause the server to crash for the
-	// current user. The issue was caught here: https://github.com/VictoriaMetrics/VictoriaTraces/issues/334
-	if fieldName == "duration" || fieldName == "traceDuration" {
-		if _, ok := tryParseDuration(phrase); !ok {
-			return nil, fmt.Errorf("invalid duration value: %q for field %q. The duration field needs values like \"5s\", \"100ms\" or \"1m\"", phrase, fieldName)
-		}
 	}
 
 	f := &filterCommon{
