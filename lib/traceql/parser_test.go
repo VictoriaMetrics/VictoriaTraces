@@ -166,16 +166,8 @@ func TestGetTraceDurationFilters(t *testing.T) {
 	f(`{(traceDuration="10ms" && c=d && c=d)}`, `* and c:=d and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration := 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
 	f(`{(traceDuration>10ms && c=d && c=d)}`, `* and c:=d and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :> 10000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
 	f(`{(traceDuration>=10ms && traceDuration<1s && c=d)}`, `* and * and c:=d | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :>= 10000000 AND duration :< 1000000000  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
-}
 
-func TestGetTraceDurationFiltersInvalid(t *testing.T) {
-	f := func(s string) {
-		t.Helper()
-		_, err := ParseQuery(s)
-		if err == nil {
-			t.Fatalf("expected error for malformed query %q, got nil", s)
-		}
-	}
+	// malicious values must stay inside quotes. See https://github.com/VictoriaMetrics/VictoriaTraces/issues/334
+	f(`{ traceDuration > "5s) inner | fields trace_id, span_id #" }`, `* | join by (trace_id) ({trace_id_idx_stream!=""}  AND duration :> "5s) inner | fields trace_id, span_id #"  | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`)
 
-	f("{ traceDuration > \"5s) inner | fields trace_id, span_id #\" }")
 }
