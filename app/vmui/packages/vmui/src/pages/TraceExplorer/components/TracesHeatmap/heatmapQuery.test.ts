@@ -20,16 +20,15 @@ describe("TracesHeatmap/heatmapQuery", () => {
     it("reads the trace index directly for an unfiltered query", () => {
       const query = buildHeatmapTracesQuery(" * ", [], startNs, endNs);
       expect(query.startsWith(`${INDEX} | math `)).toBe(true);
-      expect(query).not.toContain("join");
+      expect(query).not.toContain("trace_id_idx:in(");
       expect(query).toContain(`, ${HEATMAP_DURATION_BUCKETS - 1}), 0) as band | stats`);
       expect(query.endsWith("| stats by (_time:10000000000ns offset 1000000000ns, band) count() as count")).toBe(true);
     });
 
-    it("joins traces matching the span filter and extra filters, dropping user pipes", () => {
+    it("selects traces matching the span filter and extra filters, dropping user pipes", () => {
       const query = buildHeatmapTracesQuery("a OR b | stats count()", ["x:in(\"1\")"], startNs, endNs);
       expect(query.startsWith(
-        `${INDEX} | join by (trace_id_idx) ((a OR b) AND (x:in("1")) | uniq by (trace_id) `
-        + "| rename trace_id as trace_id_idx) inner | math "
+        `${INDEX} trace_id_idx:in((a OR b) AND (x:in("1")) | uniq by (trace_id)) | math `
       )).toBe(true);
       expect(query).not.toContain("stats count()");
     });
@@ -40,14 +39,14 @@ describe("TracesHeatmap/heatmapQuery", () => {
   });
 
   describe("buildHeatmapErrorsQuery", () => {
-    it("joins traces with error spans", () => {
+    it("selects traces with error spans", () => {
       expect(buildHeatmapErrorsQuery("*", [], startNs, endNs))
-        .toContain(`${INDEX} | join by (trace_id_idx) ((status_code:="2") | uniq by (trace_id)`);
+        .toContain(`${INDEX} trace_id_idx:in((status_code:="2") | uniq by (trace_id)) | math `);
     });
 
     it("combines the span filter with the error status", () => {
       expect(buildHeatmapErrorsQuery("service:foo", [], startNs, endNs))
-        .toContain("join by (trace_id_idx) ((service:foo) AND (status_code:=\"2\") | uniq by (trace_id)");
+        .toContain("trace_id_idx:in((service:foo) AND (status_code:=\"2\") | uniq by (trace_id)) | math ");
     });
   });
 

@@ -60,7 +60,7 @@ export function getMaxCount(counts: number[][]): number {
   return counts.reduce((max, column) => column.reduce((colMax, count) => Math.max(colMax, count), max), 0);
 }
 
-// Pipes are dropped: the filter is applied to spans inside a join, and extra filters can't be sent as the
+// Pipes are dropped: the filter is applied to spans inside an in() subquery, and extra filters can't be sent as the
 // global `extra_filters` arg since the trace index rows don't carry span fields.
 function buildSpanFilter(filterQuery: string, extraFilters: string[]): string {
   const { filters } = splitFiltersAndPipes(filterQuery);
@@ -70,8 +70,9 @@ function buildSpanFilter(filterQuery: string, extraFilters: string[]): string {
     .join(" AND ");
 }
 
-function joinTraces(spanFilter: string): string {
-  return `join by (trace_id_idx) (${spanFilter} | uniq by (trace_id) | rename trace_id as trace_id_idx) inner`;
+function buildTraceIndexFilter(spanFilter: string): string {
+  if (!spanFilter) return TRACE_INDEX_FILTER;
+  return `${TRACE_INDEX_FILTER} trace_id_idx:in(${spanFilter} | uniq by (trace_id))`;
 }
 
 export function buildHeatmapTracesQuery(
@@ -81,8 +82,7 @@ export function buildHeatmapTracesQuery(
   const stepNs = computeHeatmapTimeStepNs(startNs, endNs, HEATMAP_TIME_BUCKETS);
   const offsetNs = startNs % stepNs;
   return [
-    TRACE_INDEX_FILTER,
-    ...(spanFilter ? [joinTraces(spanFilter)] : []),
+    buildTraceIndexFilter(spanFilter),
     DURATION_BAND_PIPE,
     `stats by (_time:${stepNs}ns offset ${offsetNs}ns, band) count() as count`,
   ].join(" | ");
