@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -372,9 +373,14 @@ func parseJaegerTraceQueryParam(_ context.Context, r *http.Request) (*query.Trac
 			// 2 special cases that need to converted value as well.
 			switch k {
 			case "error":
-				v = errorStatusCodeMap[v]
+
+				v, err = matchRegex(v, errorStatusCodeMap)
 			case "span.kind":
-				v = spanKindMap[v]
+				v, err = matchRegex(v, spanKindMap)
+
+			}
+			if err != nil {
+				return nil, err
 			}
 			attributesFilter[field] = v
 		} else if strings.HasPrefix(k, otelpb.InstrumentationScopeAttrPrefix) || strings.HasPrefix(k, otelpb.ResourceAttrPrefix) {
@@ -386,6 +392,28 @@ func parseJaegerTraceQueryParam(_ context.Context, r *http.Request) (*query.Trac
 	p.Attributes = attributesFilter
 
 	return p, nil
+}
+func matchRegex(value string, m map[string]string) (string, error) {
+	if strings.HasPrefix(value, "~") {
+		pattern, err := regexp.Compile(value[1:])
+		if err != nil {
+			return "", fmt.Errorf("invalid  regex %q : %w", value, err)
+		}
+		var codes []string
+		for name, code := range m {
+			if pattern.MatchString(name) {
+				codes = append(codes, code)
+			}
+		}
+		sort.Strings(codes)
+		if len(codes) == 0 {
+			return "~a^", nil //Use a^ because the start of a string (^) can never follow an 'a' Hence no traces.
+		} else {
+			return "~^(" + strings.Join(codes, "|") + ")$", nil
+		}
+	} else {
+		return m[value], nil
+	}
 }
 
 // hashProcess generate hash result for a process according to its tags.
