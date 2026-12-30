@@ -2,6 +2,7 @@ package apptest
 
 import (
 	"bytes"
+	"compress/gzip"
 	"fmt"
 	"io"
 	"net"
@@ -12,7 +13,10 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/VictoriaMetrics/VictoriaMetrics/lib/encoding/zstd"
 	"github.com/VictoriaMetrics/VictoriaMetrics/lib/httputil"
+
+	"github.com/VictoriaMetrics/VictoriaTraces/lib/grpc"
 )
 
 // Client is used for interacting with the apps over the network.
@@ -212,4 +216,41 @@ func GetHTTP2Client() *http.Client {
 		}
 	})
 	return http2Client
+}
+
+// NewGRPCRequest returns a gRPC request to url with the given data as a message.
+//
+// `grpc-encoding` header is always set. It equals to gzip unless it is overridden via opts.HTTPHeaders.
+// The data itself is compressed only if opts.Compress is set, since the header must be ignored for uncompressed messages.
+// See https://github.com/VictoriaMetrics/VictoriaTraces/issues/329
+func NewGRPCRequest(t *testing.T, url string, data []byte, opts QueryOpts) *http.Request {
+	t.Helper()
+
+	encoding := "gzip"
+	if v := opts.HTTPHeaders["grpc-encoding"]; v != "" {
+		encoding = v
+	}
+
+	if opts.Compress {
+		switch encoding {
+		case "gzip":
+			var bb bytes.Buffer
+			zw := gzip.NewWriter(&bb)
+			_, _ = zw.Write(data) // writing to bytes.Buffer never fails
+			_ = zw.Close()
+			data = bb.Bytes()
+		case "zstd":
+			data = zstd.CompressLevel(nil, data, 1)
+		default:
+			t.Fatalf("unsupported grpc-encoding: %q; supported values: gzip, zstd", encoding)
+		}
+	}
+
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(grpc.NewDataFrame(data, opts.Compress)))
+	if err != nil {
+		t.Fatalf("could not create a gRPC request: %s", err)
+	}
+	req.Header.Set("Content-Type", "application/grpc")
+	req.Header.Set("grpc-encoding", encoding)
+	return req
 }
