@@ -58,7 +58,8 @@ func TestVtagentOTLPgRPCGzipIngestion(t *testing.T) {
 	}, nil)
 
 	reqs, assertFunc := getVtagentReqsAndVtsingleQueryFunc(tc, []at.JaegerQuerier{sut}, 2)
-	exportGzipEncodedRequests(t, vtagent, reqs[0], reqs[1])
+	vtagent.OTLPgRPCExportTraces(t, reqs[0], at.QueryOpts{})
+	vtagent.OTLPgRPCExportTraces(t, reqs[1], at.QueryOpts{Compress: true})
 	waitForTraceIndex(tc, sut, len(reqs))
 
 	assertFunc()

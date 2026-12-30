@@ -231,15 +231,31 @@ func (app *Vtsingle) OTLPHTTPExportTraces(t *testing.T, request *otelpb.ExportTr
 func (app *Vtsingle) OTLPgRPCExportTraces(t *testing.T, request *otelpb.ExportTraceServiceRequest, opts QueryOpts) {
 	t.Helper()
 
-	app.OTLPgRPCExportRawTraces(t, request.MarshalProtobuf(nil), false, opts)
+	pbData := request.MarshalProtobuf(nil)
+	app.OTLPgRPCExportRawTraces(t, pbData, opts)
 }
 
 // OTLPgRPCExportRawTraces is a test helper function that exports raw OTLP trace data in []byte
-// by sending an `Export` gRPC call with the given Compressed-Flag to a TraceService provider (Vtsingle).
-func (app *Vtsingle) OTLPgRPCExportRawTraces(t *testing.T, data []byte, isCompressed bool, opts QueryOpts) {
+// by sending an `Export` gRPC call to a TraceService provider (Vtsingle).
+func (app *Vtsingle) OTLPgRPCExportRawTraces(t *testing.T, data []byte, opts QueryOpts) {
 	t.Helper()
 
-	postGRPCMessage(t, app.otlpGRPCTracesURL, data, isCompressed, opts.HTTPHeaders)
+	req := NewGRPCRequest(t, app.otlpGRPCTracesURL, data, opts)
+
+	// must use a http2 client
+	resp, err := GetHTTP2Client().Do(req)
+	if err != nil {
+		t.Fatalf("could not send gRPC request: %s", err)
+	}
+	// trailers are available only after the body is read.
+	_ = readAllAndClose(t, resp.Body)
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected status code; got %d; want %d", resp.StatusCode, http.StatusOK)
+	}
+	if status := resp.Trailer.Get("grpc-status"); status != "0" {
+		t.Fatalf("unexpected grpc-status; got %q; want %q; grpc-message: %q", status, "0", resp.Trailer.Get("grpc-message"))
+	}
 }
 
 // OTLPHTTPExportRawTraces is a test helper function that exports raw OTLP trace data in []byte

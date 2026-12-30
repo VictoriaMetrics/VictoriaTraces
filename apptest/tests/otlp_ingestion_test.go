@@ -1,8 +1,6 @@
 package tests
 
 import (
-	"bytes"
-	"compress/gzip"
 	"encoding/hex"
 	"os"
 	"testing"
@@ -85,7 +83,8 @@ func TestSingleOTLPgRPCGzipIngestion(t *testing.T) {
 	sut := tc.MustStartDefaultVtsingle()
 
 	reqs, assertFunc := getVtagentReqsAndVtsingleQueryFunc(tc, []at.JaegerQuerier{sut}, 2)
-	exportGzipEncodedRequests(t, sut, reqs[0], reqs[1])
+	sut.OTLPgRPCExportTraces(t, reqs[0], at.QueryOpts{})
+	sut.OTLPgRPCExportTraces(t, reqs[1], at.QueryOpts{Compress: true})
 	waitForTraceIndex(tc, sut, len(reqs))
 
 	assertFunc()
@@ -112,28 +111,6 @@ func waitForTraceIndex(tc *at.TestCase, sut *at.Vtsingle, tracesCount int) {
 		FailNow: true,
 	})
 	sut.ForceFlush(t)
-}
-
-// exportGzipEncodedRequests sends both requests over OTLP/gRPC with `grpc-encoding: gzip`.
-// The uncompressed one is sent as is with Compressed-Flag=0, while the compressed one is gzipped and sent with Compressed-Flag=1.
-func exportGzipEncodedRequests(t *testing.T, w at.OTLPTracesWriter, uncompressed, compressed *otelpb.ExportTraceServiceRequest) {
-	t.Helper()
-
-	opts := at.QueryOpts{
-		HTTPHeaders: map[string]string{"grpc-encoding": "gzip"},
-	}
-
-	var bb bytes.Buffer
-	zw := gzip.NewWriter(&bb)
-	if _, err := zw.Write(compressed.MarshalProtobuf(nil)); err != nil {
-		t.Fatalf("cannot compress request: %s", err)
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatalf("cannot compress request: %s", err)
-	}
-	w.OTLPgRPCExportRawTraces(t, bb.Bytes(), true, opts)
-
-	w.OTLPgRPCExportRawTraces(t, uncompressed.MarshalProtobuf(nil), false, opts)
 }
 
 // getDefaultIngestRequestAndAssertFunc creates test data, returns it as `*otelpb.ExportTraceServiceRequest` and provides

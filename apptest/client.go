@@ -2,6 +2,7 @@ package apptest
 
 import (
 	"bytes"
+	"compress/gzip"
 	"fmt"
 	"io"
 	"net"
@@ -12,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/VictoriaMetrics/VictoriaMetrics/lib/encoding/zstd"
 	"github.com/VictoriaMetrics/VictoriaMetrics/lib/httputil"
 
 	"github.com/VictoriaMetrics/VictoriaTraces/lib/grpc"
@@ -216,32 +218,39 @@ func GetHTTP2Client() *http.Client {
 	return http2Client
 }
 
-// postGRPCMessage sends the message with the given Compressed-Flag to url and verifies that the gRPC call succeeds.
-func postGRPCMessage(t *testing.T, url string, message []byte, isCompressed bool, headers map[string]string) {
+// NewGRPCRequest returns a gRPC request to url with the given data as a message.
+//
+// `grpc-encoding` header is always set. It equals to gzip unless it is overridden via opts.HTTPHeaders.
+// The data itself is compressed only if opts.Compress is set, since the header must be ignored for uncompressed messages.
+// See https://github.com/VictoriaMetrics/VictoriaTraces/issues/329
+func NewGRPCRequest(t *testing.T, url string, data []byte, opts QueryOpts) *http.Request {
 	t.Helper()
 
-	body := grpc.NewDataFrame(message, isCompressed)
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	encoding := "gzip"
+	if v := opts.HTTPHeaders["grpc-encoding"]; v != "" {
+		encoding = v
+	}
+
+	if opts.Compress {
+		switch encoding {
+		case "gzip":
+			var bb bytes.Buffer
+			zw := gzip.NewWriter(&bb)
+			_, _ = zw.Write(data) // writing to bytes.Buffer never fails
+			_ = zw.Close()
+			data = bb.Bytes()
+		case "zstd":
+			data = zstd.CompressLevel(nil, data, 1)
+		default:
+			t.Fatalf("unsupported grpc-encoding: %q; supported values: gzip, zstd", encoding)
+		}
+	}
+
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(grpc.NewDataFrame(data, opts.Compress)))
 	if err != nil {
 		t.Fatalf("could not create a gRPC request: %s", err)
 	}
 	req.Header.Set("Content-Type", "application/grpc")
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
-
-	// must use a http2 client
-	resp, err := GetHTTP2Client().Do(req)
-	if err != nil {
-		t.Fatalf("could not send gRPC request: %s", err)
-	}
-	// trailers are available only after the body is read.
-	_ = readAllAndClose(t, resp.Body)
-
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("unexpected status code; got %d; want %d", resp.StatusCode, http.StatusOK)
-	}
-	if status := resp.Trailer.Get("grpc-status"); status != "0" {
-		t.Fatalf("unexpected grpc-status; got %q; want %q; grpc-message: %q", status, "0", resp.Trailer.Get("grpc-message"))
-	}
+	req.Header.Set("grpc-encoding", encoding)
+	return req
 }
