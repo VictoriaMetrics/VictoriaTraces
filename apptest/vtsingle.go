@@ -1,8 +1,6 @@
 package apptest
 
 import (
-	"bytes"
-	"encoding/binary"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -230,26 +228,33 @@ func (app *Vtsingle) OTLPHTTPExportTraces(t *testing.T, request *otelpb.ExportTr
 
 // OTLPgRPCExportTraces is a test helper function that exports OTLP trace data
 // by sending an `Export` gRPC call to a TraceService provider (Vtsingle).
-func (app *Vtsingle) OTLPgRPCExportTraces(t *testing.T, request *otelpb.ExportTraceServiceRequest, _ QueryOpts) {
+func (app *Vtsingle) OTLPgRPCExportTraces(t *testing.T, request *otelpb.ExportTraceServiceRequest, opts QueryOpts) {
 	t.Helper()
 
 	pbData := request.MarshalProtobuf(nil)
+	app.OTLPgRPCExportRawTraces(t, pbData, opts)
+}
 
-	// 5 bytes prefix: 1 byte compress flag + 4 bytes body length
-	buf := make([]byte, 5)
-	binary.BigEndian.PutUint32(buf[1:5], uint32(len(pbData)))
+// OTLPgRPCExportRawTraces is a test helper function that exports raw OTLP trace data in []byte
+// by sending an `Export` gRPC call to a TraceService provider (Vtsingle).
+func (app *Vtsingle) OTLPgRPCExportRawTraces(t *testing.T, data []byte, opts QueryOpts) {
+	t.Helper()
 
-	reqBody := append(buf, pbData...)
+	req := NewGRPCRequest(t, app.otlpGRPCTracesURL, data, opts)
 
 	// must use a http2 client
-	client := GetHTTP2Client()
-
-	resp, err := client.Post(app.otlpGRPCTracesURL, "application/grpc", bytes.NewReader(reqBody))
+	resp, err := GetHTTP2Client().Do(req)
 	if err != nil {
-		t.Fatalf("go error: %s", err)
+		t.Fatalf("could not send gRPC request: %s", err)
 	}
-	if resp.StatusCode != 200 {
-		t.Fatalf("got %d, expected 200", resp.StatusCode)
+	// trailers are available only after the body is read.
+	_ = readAllAndClose(t, resp.Body)
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected status code; got %d; want %d", resp.StatusCode, http.StatusOK)
+	}
+	if status := resp.Trailer.Get("grpc-status"); status != "0" {
+		t.Fatalf("unexpected grpc-status; got %q; want %q; grpc-message: %q", status, "0", resp.Trailer.Get("grpc-message"))
 	}
 }
 

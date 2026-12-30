@@ -70,6 +70,49 @@ func testOTLPgRPCIngestionJaegerQuery(tc *at.TestCase, sut at.VictoriaTracesWrit
 	assertFunc()
 }
 
+// TestSingleOTLPgRPCGzipIngestion verifies that vt-single accepts both uncompressed and compressed messages
+// in OTLP/gRPC requests with `grpc-encoding: gzip`.
+//
+// See https://github.com/VictoriaMetrics/VictoriaTraces/issues/329
+func TestSingleOTLPgRPCGzipIngestion(t *testing.T) {
+	fs.MustRemoveDir(t.Name())
+
+	tc := at.NewTestCase(t)
+	defer tc.Stop()
+
+	sut := tc.MustStartDefaultVtsingle()
+
+	reqs, assertFunc := getVtagentReqsAndVtsingleQueryFunc(tc, []at.JaegerQuerier{sut}, 2)
+	sut.OTLPgRPCExportTraces(t, reqs[0], at.QueryOpts{})
+	sut.OTLPgRPCExportTraces(t, reqs[1], at.QueryOpts{Compress: true})
+	waitForTraceIndex(tc, sut, len(reqs))
+
+	assertFunc()
+}
+
+// waitForTraceIndex waits until the index for tracesCount traces is created at sut, so the traces become searchable.
+func waitForTraceIndex(tc *at.TestCase, sut *at.Vtsingle, tracesCount int) {
+	t := tc.T()
+	t.Helper()
+
+	tc.Assert(&at.AssertOptions{
+		Msg: "unexpected number of indexed traces",
+		Got: func() any {
+			// use TryGetMetric instead of GetMetric, since the metric is missing until the first index flush.
+			n, err := sut.TryGetMetric(t, `vt_rows_ingested_total{type="internalinsert_index"}`)
+			if err != nil {
+				t.Logf("cannot get the number of indexed traces: %s", err)
+			}
+			return int(n)
+		},
+		Want:    tracesCount,
+		Retries: 20,
+		Period:  500 * time.Millisecond,
+		FailNow: true,
+	})
+	sut.ForceFlush(t)
+}
+
 // getDefaultIngestRequestAndAssertFunc creates test data, returns it as `*otelpb.ExportTraceServiceRequest` and provides
 // a assert function to verify the test data.
 func getDefaultIngestRequestAndAssertFunc(tc *at.TestCase, sut at.VictoriaTracesWriteQuerier) (*otelpb.ExportTraceServiceRequest, func()) {

@@ -42,6 +42,29 @@ func TestVtagentRemoteWriteSingleTenant(t *testing.T) {
 	testOTLPIngestion(tc, vtagent, []at.JaegerQuerier{sut1, sut2})
 }
 
+// TestVtagentOTLPgRPCGzipIngestion verifies that vtagent accepts both uncompressed and compressed messages
+// in OTLP/gRPC requests with `grpc-encoding: gzip`.
+//
+// See https://github.com/VictoriaMetrics/VictoriaTraces/issues/329
+func TestVtagentOTLPgRPCGzipIngestion(t *testing.T) {
+	fs.MustRemoveDir(t.Name())
+
+	tc := at.NewTestCase(t)
+	defer tc.Stop()
+
+	sut := tc.MustStartDefaultVtsingle()
+	vtagent := tc.MustStartVtagent("vtagent", []string{
+		fmt.Sprintf("http://%s/insert/opentelemetry/v1/traces", sut.HTTPAddr()),
+	}, nil)
+
+	reqs, assertFunc := getVtagentReqsAndVtsingleQueryFunc(tc, []at.JaegerQuerier{sut}, 2)
+	vtagent.OTLPgRPCExportTraces(t, reqs[0], at.QueryOpts{})
+	vtagent.OTLPgRPCExportTraces(t, reqs[1], at.QueryOpts{Compress: true})
+	waitForTraceIndex(tc, sut, len(reqs))
+
+	assertFunc()
+}
+
 func testOTLPIngestion(tc *at.TestCase, vtagent *at.Vtagent, vtsingles []at.JaegerQuerier) {
 	t := tc.T()
 
