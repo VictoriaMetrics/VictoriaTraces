@@ -12,7 +12,7 @@ type filterPhrase struct {
 }
 
 func (fp *filterPhrase) String() string {
-	return quoteFieldNameIfNeeded(fp.fieldName) + "=" + quoteTokenIfNeeded(fp.phrase)
+	return quoteFieldNameIfNeeded(fp.fieldName) + "=" + QuoteTokenIfNeeded(fp.phrase)
 }
 
 func (fp *filterPhrase) GetTraceDurationFilters() []*filterCommon {

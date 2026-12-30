@@ -35,21 +35,9 @@ func (q *Query) String() string {
 			if duration, ok := tryParseDuration(v); ok {
 				v = strconv.FormatInt(duration, 10)
 			}
-			// Before concatenating, ensure duration value is properly formed.
-			// This will catch query injections that are possibly dangerous, such as the ")"
-			// and the "#" in the example below.
-			//
-			// Example:
-			// curl -G 'http://127.0.0.1:10428/select/tempo/api/v2/search/tags' \
-			//  --data-urlencode 'q={ traceDuration > "5s) inner | fields trace_id, span_id #" }' \
-			//  --data-urlencode 'start=1600000000' --data-urlencode 'end=1900000000'
-			//
-			// The "5s) is wrong formating of duration while the # would comment out the remaining parts
-			// of the query being built. So the best way to handle this is to quote the duration value
-			// meaning "5s) inner | fields trace_id, span_id #" means one string value for duration.
-			//
+			// quote the value to prevent injection.
 			// See: https://github.com/VictoriaMetrics/VictoriaTraces/issues/334
-			tFilterStr += fmt.Sprintf("AND duration :%s %s ", tf.op, quoteTokenIfNeeded(v))
+			tFilterStr += fmt.Sprintf("AND duration :%s %s ", tf.op, QuoteTokenIfNeeded(v))
 		}
 		s += fmt.Sprintf(` | join by (trace_id) ({trace_id_idx_stream!=""} %s | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`, tFilterStr)
 	}
@@ -832,7 +820,10 @@ func (lex *lexer) nextCharToken(s string, size int) {
 	lex.s = s[size:]
 }
 
-func quoteTokenIfNeeded(s string) string {
+// QuoteTokenIfNeeded quotes s if it cannot be used as a plain token in the LogsQL query.
+//
+// It must be used for user-supplied field names and values, so they cannot change the structure of the generated query.
+func QuoteTokenIfNeeded(s string) string {
 	if !needQuoteToken(s) {
 		return s
 	}
@@ -857,7 +848,7 @@ func needQuoteToken(s string) bool {
 
 func quoteFieldFilterIfNeeded(s string) string {
 	if !prefixfilter.IsWildcardFilter(s) {
-		return quoteTokenIfNeeded(s)
+		return QuoteTokenIfNeeded(s)
 	}
 
 	wildcard := s[:len(s)-1]
