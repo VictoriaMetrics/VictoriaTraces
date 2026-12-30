@@ -83,8 +83,7 @@ func TestParseQuery(t *testing.T) {
 	f(`{kind = "internal"}`, `kind:=1`)
 	f(`{kind = "client"}`, `kind:=3`)
 
-	// span.* attribute regex. The internal field name "span.attribute.http.status_code"
-	// contains ':' so quoteFieldNameIfNeeded wraps it in quotes.
+	// span.* attribute regex
 	f(`{span.http.status_code =~ "^[1-5].."}`, `span.attribute.http.status_code:~"^[1-5].."`)
 
 	// resource.service.name is a stream field but the stream-filter shortcut

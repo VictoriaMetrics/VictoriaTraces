@@ -33,9 +33,9 @@ export const searchExamples: QueryExamplesSection = {
     },
     {
       title: "Filter by Span Kind",
-      pattern: "kind:=\"<SERVER|CLIENT|PRODUCER|CONSUMER|INTERNAL>\"",
-      query: "kind:=\"SERVER\"",
-      description: "Find spans of a specific OpenTelemetry span kind",
+      pattern: "kind:=\"<code>\"",
+      query: "kind:=\"2\"",
+      description: "Find spans of a specific OpenTelemetry span kind (1 = INTERNAL, 2 = SERVER, 3 = CLIENT, 4 = PRODUCER, 5 = CONSUMER)",
       docAnchor: "exact-filter"
     },
     {
@@ -54,8 +54,8 @@ export const searchExamples: QueryExamplesSection = {
     },
     {
       title: "Errored Spans",
-      pattern: "status_code:=\"<code>\"",
-      query: "status_code:=\"2\"",
+      pattern: "status.code:=\"<code>\"",
+      query: "status.code:=\"2\"",
       description: "Find spans that finished with an error status (2 = STATUS_CODE_ERROR per OpenTelemetry)",
       docAnchor: "exact-filter"
     },

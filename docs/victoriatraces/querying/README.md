@@ -178,7 +178,7 @@ To filter traces by **span attributes**, simply fill multiple `<span_attribute_n
 
 To filter traces by **resource attributes**, add `resource.attribute.` prefix to the attribute name (`resource.attribute.<resource_attribute_name>=<attribute_value>`).
 
-Similarly, to filter traces by **instrumentation scope attributes**, add `scope.attribute.` prefix to the attribute name (`scope.attribute.<resource_attribute_name>=<attribute_value>`).
+Similarly, to filter traces by **instrumentation scope attributes**, add `scope.attribute.` prefix to the attribute name (`scope.attribute.<scope_attribute_name>=<attribute_value>`).
 
 > In VictoriaTraces' Jaeger APIs, the instrumentation scope attributes will appear as span attributes with the `scope.attribute.` prefix prepended. So they're fine to use as they are.
 
