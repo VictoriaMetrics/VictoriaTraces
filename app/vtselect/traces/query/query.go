@@ -238,10 +238,10 @@ func getTraceIDList(ctx context.Context, cp *tracecommon.CommonParams, param *Tr
 		}
 	}
 	if param.DurationMin > 0 {
-		qStr += fmt.Sprintf("AND "+otelpb.DurationField+":>%d ", param.DurationMin.Nanoseconds())
+		qStr += fmt.Sprintf("AND "+otelpb.DurationField+":>=%d ", param.DurationMin.Nanoseconds())
 	}
 	if param.DurationMax > 0 {
-		qStr += fmt.Sprintf("AND duration:<%d ", param.DurationMax.Nanoseconds())
+		qStr += fmt.Sprintf("AND "+otelpb.DurationField+":<=%d ", param.DurationMax.Nanoseconds())
 	}
 	qStr += " | last 1 by (_time) partition by (" + otelpb.TraceIDField + ") | fields _time, " + otelpb.TraceIDField + " | sort by (_time) desc"
 
