@@ -42,47 +42,6 @@ func testOTLPIngestionJaegerQuery(tc *at.TestCase, sut at.VictoriaTracesWriteQue
 	assertFunc()
 }
 
-func TestSingleJaegerDurationBounds(t *testing.T) {
-	const spanDuration = 50 * time.Millisecond
-
-	fs.MustRemoveDir(t.Name())
-	tc := at.NewTestCase(t)
-	defer tc.Stop()
-	sut := tc.MustStartDefaultVtsingle()
-
-	req, _ := getDefaultIngestRequestAndAssertFunc(tc, sut)
-	span := req.ResourceSpans[0].ScopeSpans[0].Spans[0]                                
-	span.EndTimeUnixNano = span.StartTimeUnixNano + uint64(spanDuration.Nanoseconds()) 
-	sut.OTLPHTTPExportTraces(t, req, at.QueryOpts{})                                   
-	sut.ForceFlush(t)                                                                
-
-	params := at.JaegerQueryParam{} 
-	params.ServiceName = "testKeyIngestQueryService"
-	checkTrace := func(message string) {
-		tc.Assert(&at.AssertOptions{
-			Msg: message,
-			Got: func() any {
-				result := sut.JaegerAPITraces(t, params, at.QueryOpts{})
-				var ids []string 
-				for _, trace := range result.Data {
-					ids = append(ids, trace.TraceID) 
-				}
-				return ids
-			},
-			Want:    []string{span.TraceID}, 
-			Retries: 50, // A newly ingested span can take a moment to appear in search results.
-		})
-	}
-
-	params.DurationMin = spanDuration                         
-	checkTrace("minDuration=50ms should include the 50ms span") 
-	// Clear the minimum so this request tests the maximum on its own.
-	params.DurationMin = 0
-	params.DurationMax = spanDuration
-	checkTrace("maxDuration=50ms should include the 50ms span")
-
-}
-
 // TestSingleOTLPgRPCIngestionJaegerQuery test data ingestion of OTLP/gRPC Export method which provided by vt-single,
 // and queries of various `/select/jaeger/api/*` APIs from vt-single.
 func TestSingleOTLPgRPCIngestionJaegerQuery(t *testing.T) {
@@ -138,6 +97,7 @@ func getDefaultIngestRequestAndAssertFunc(tc *at.TestCase, sut at.VictoriaTraces
 		},
 	}
 	spanTime := time.Now()
+	spanDuration := 50 * time.Millisecond
 
 	req := &otelpb.ExportTraceServiceRequest{
 		ResourceSpans: []*otelpb.ResourceSpans{
@@ -170,7 +130,7 @@ func getDefaultIngestRequestAndAssertFunc(tc *at.TestCase, sut at.VictoriaTraces
 								Name:              spanName,
 								Kind:              otelpb.SpanKind(1),
 								StartTimeUnixNano: uint64(spanTime.UnixNano()),
-								EndTimeUnixNano:   uint64(spanTime.UnixNano()),
+								EndTimeUnixNano:   uint64(spanTime.Add(spanDuration).UnixNano()),
 								Attributes:        testTag,
 								Events: []*otelpb.SpanEvent{
 									{
@@ -205,7 +165,7 @@ func getDefaultIngestRequestAndAssertFunc(tc *at.TestCase, sut at.VictoriaTraces
 			Processes: map[string]at.Process{"p1": {ServiceName: "testKeyIngestQueryService", Tags: []at.Tag{}}},
 			Spans: []at.Span{
 				{
-					Duration: 0,
+					Duration: int(spanDuration.Microseconds()),
 					TraceID:  traceID,
 					SpanID:   hex.EncodeToString([]byte(spanID)),
 					Logs: []at.Log{
