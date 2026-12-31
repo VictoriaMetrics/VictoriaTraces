@@ -140,6 +140,7 @@ func getDefaultIngestRequestAndAssertFunc(tc *at.TestCase, sut at.VictoriaTraces
 		},
 	}
 	spanTime := time.Now()
+	spanDuration := 50 * time.Millisecond
 
 	req := &otelpb.ExportTraceServiceRequest{
 		ResourceSpans: []*otelpb.ResourceSpans{
@@ -172,7 +173,7 @@ func getDefaultIngestRequestAndAssertFunc(tc *at.TestCase, sut at.VictoriaTraces
 								Name:              spanName,
 								Kind:              otelpb.SpanKind(1),
 								StartTimeUnixNano: uint64(spanTime.UnixNano()),
-								EndTimeUnixNano:   uint64(spanTime.UnixNano()),
+								EndTimeUnixNano:   uint64(spanTime.Add(spanDuration).UnixNano()),
 								Attributes:        testTag,
 								Events: []*otelpb.SpanEvent{
 									{
@@ -207,7 +208,7 @@ func getDefaultIngestRequestAndAssertFunc(tc *at.TestCase, sut at.VictoriaTraces
 			Processes: map[string]at.Process{"p1": {ServiceName: "testKeyIngestQueryService", Tags: []at.Tag{}}},
 			Spans: []at.Span{
 				{
-					Duration: 0,
+					Duration: int(spanDuration.Microseconds()),
 					TraceID:  traceID,
 					SpanID:   hex.EncodeToString([]byte(spanID)),
 					Logs: []at.Log{
