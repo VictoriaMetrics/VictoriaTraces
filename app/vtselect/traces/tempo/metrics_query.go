@@ -115,7 +115,7 @@ func buildStatsQuery(filterStr string, vtByFields []string, statsExpr string) st
 			if i > 0 {
 				sb.WriteString(", ")
 			}
-			sb.WriteString(quoteLogsQLField(f))
+			sb.WriteString(traceql.QuoteTokenIfNeeded(f))
 		}
 		sb.WriteString(")")
 	}
@@ -130,7 +130,7 @@ func buildStatsQuery(filterStr string, vtByFields []string, statsExpr string) st
 // quantile and a map of alias→quantile-value so the executor can attach a `p`
 // label that distinguishes the resulting series.
 func metricsToLogsQLStats(funcName, fieldName string, quantiles []string) (statsExpr string, valueColumnLabels map[string]string, err error) {
-	vtField := quoteLogsQLField(traceql.TraceQLFieldToVTField(fieldName))
+	vtField := traceql.QuoteTokenIfNeeded(traceql.TraceQLFieldToVTField(fieldName))
 	switch funcName {
 	case "rate":
 		return "rate() as value", nil, nil
@@ -176,14 +176,4 @@ func metricsToLogsQLStats(funcName, fieldName string, quantiles []string) (stats
 // quantile value (which can contain '.') to keep aliases identifier-safe.
 func quantileAlias(i int) string {
 	return fmt.Sprintf("p_%d", i)
-}
-
-// quoteLogsQLField quotes a field name for LogsQL if it contains special characters.
-func quoteLogsQLField(s string) string {
-	for _, c := range s {
-		if c == ':' || c == ' ' || c == '"' || c == '(' || c == ')' || c == '|' || c == ',' {
-			return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
-		}
-	}
-	return s
 }

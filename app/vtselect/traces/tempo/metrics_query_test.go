@@ -142,6 +142,14 @@ func TestTranslateMetricsQueryByFields(t *testing.T) {
 	f(`{resource.service.name = "api"} | max_over_time(span.http.status_code) | by(resource.service.name)`,
 		`{resource_attr:service.name!=""} AND {"resource_attr:service.name"=api} | stats by ("resource_attr:service.name") max("span_attr:http.status_code") as value`)
 
+	// malicious field names must stay inside quotes. See https://github.com/VictoriaMetrics/VictoriaTraces/issues/334
+	f(`{} | rate() by("span.a\\\") count() as value | stats count() as x #")`,
+		`{resource_attr:service.name!=""} AND * | stats by ("span_attr:a\\\") count() as value | stats count() as x #") rate() as value`)
+	f(`{} | rate() by("span.a b\\")`,
+		`{resource_attr:service.name!=""} AND * | stats by ("span_attr:a b\\") rate() as value`)
+	f(`{} | avg_over_time("span.a\\\") as value | stats count() as x #")`,
+		`{resource_attr:service.name!=""} AND * | stats avg("span_attr:a\\\") as value | stats count() as x #") as value`)
+
 }
 
 func TestTranslateMetricsQueryScopedIntrinsics(t *testing.T) {

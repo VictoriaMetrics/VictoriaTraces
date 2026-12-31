@@ -2,7 +2,6 @@ package traceql
 
 import (
 	"fmt"
-	"github.com/VictoriaMetrics/VictoriaLogs/lib/prefixfilter"
 	"math"
 	"slices"
 	"strconv"
@@ -10,6 +9,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/VictoriaMetrics/VictoriaLogs/lib/prefixfilter"
 )
 
 type Query struct {
@@ -34,7 +35,9 @@ func (q *Query) String() string {
 			if duration, ok := tryParseDuration(v); ok {
 				v = strconv.FormatInt(duration, 10)
 			}
-			tFilterStr += fmt.Sprintf("AND duration :%s %s ", tf.op, v)
+			// quote the value to prevent injection.
+			// See: https://github.com/VictoriaMetrics/VictoriaTraces/issues/334
+			tFilterStr += fmt.Sprintf("AND duration :%s %s ", tf.op, QuoteTokenIfNeeded(v))
 		}
 		s += fmt.Sprintf(` | join by (trace_id) ({trace_id_idx_stream!=""} %s | fields trace_id_idx  | rename trace_id_idx as trace_id) inner`, tFilterStr)
 	}
@@ -817,7 +820,10 @@ func (lex *lexer) nextCharToken(s string, size int) {
 	lex.s = s[size:]
 }
 
-func quoteTokenIfNeeded(s string) string {
+// QuoteTokenIfNeeded quotes s if it cannot be used as a plain token in the LogsQL query.
+//
+// It must be used for user-supplied field names and values, so they cannot change the structure of the generated query.
+func QuoteTokenIfNeeded(s string) string {
 	if !needQuoteToken(s) {
 		return s
 	}
@@ -842,7 +848,7 @@ func needQuoteToken(s string) bool {
 
 func quoteFieldFilterIfNeeded(s string) string {
 	if !prefixfilter.IsWildcardFilter(s) {
-		return quoteTokenIfNeeded(s)
+		return QuoteTokenIfNeeded(s)
 	}
 
 	wildcard := s[:len(s)-1]

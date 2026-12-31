@@ -142,7 +142,7 @@ func (fc *filterCommon) String() string {
 
 	// for stream filter, just use the source op (=, !=, =~, !~), as they're identical in LogsQL.
 	if isStreamField(fieldName) && (fc.op == "=" || fc.op == "!=" || fc.op == "=~" || fc.op == "!~") {
-		return `{` + quoteFieldNameIfNeeded(fieldName) + fc.op + quoteTokenIfNeeded(fieldValue) + `}`
+		return `{` + quoteFieldNameIfNeeded(fieldName) + fc.op + QuoteTokenIfNeeded(fieldValue) + `}`
 	}
 
 	// regex ops translate to LogsQL's :~ / :!~ filters.
@@ -154,7 +154,7 @@ func (fc *filterCommon) String() string {
 		return quoteFieldNameIfNeeded(fieldName) + op + strconv.Quote(fieldValue)
 	}
 
-	return quoteFieldNameIfNeeded(fieldName) + ":" + fc.op + quoteTokenIfNeeded(fieldValue)
+	return quoteFieldNameIfNeeded(fieldName) + ":" + fc.op + QuoteTokenIfNeeded(fieldValue)
 }
 
 func (fc *filterCommon) tagToVTField() string {
@@ -237,7 +237,7 @@ func VTFieldToTraceQL(fieldName string) string {
 }
 
 func quoteFieldNameIfNeeded(s string) string {
-	return quoteTokenIfNeeded(s)
+	return QuoteTokenIfNeeded(s)
 }
 
 func isStreamField(fieldName string) bool {
