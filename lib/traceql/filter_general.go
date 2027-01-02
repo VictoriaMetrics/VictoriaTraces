@@ -161,12 +161,33 @@ func (fc *filterCommon) tagToVTField() string {
 	return TraceQLFieldToVTField(fc.fieldName)
 }
 
+// scopedIntrinsics maps Tempo's scoped intrinsic names to their unscoped equivalents.
+//
+// See https://grafana.com/docs/tempo/latest/traceql/construct-traceql-queries/#intrinsic-fields
+var scopedIntrinsics = map[string]string{
+	"span:name":          "name",
+	"span:status":        "status",
+	"span:kind":          "kind",
+	"span:duration":      "duration",
+	"span:statusMessage": "statusMessage",
+}
+
+// canonicalIntrinsicName returns the unscoped name for the scoped intrinsic fieldName,
+// e.g. "span:name" -> "name". Other field names are returned unchanged.
+func canonicalIntrinsicName(fieldName string) string {
+	if name, ok := scopedIntrinsics[fieldName]; ok {
+		return name
+	}
+	return fieldName
+}
+
 // TraceQLFieldToVTField converts a TraceQL field name to a VictoriaTraces internal field name.
 // e.g., "resource.service.name" -> "resource_attr:service.name"
 //
 //	"span.http.status_code" -> "span_attr:http.status_code"
 //	"status"                -> "status_code"
 func TraceQLFieldToVTField(fieldName string) string {
+	fieldName = canonicalIntrinsicName(fieldName)
 	if strings.HasPrefix(fieldName, "resource.") {
 		return otelpb.ResourceAttrPrefix + fieldName[len("resource."):]
 	} else if strings.HasPrefix(fieldName, "span.") {
@@ -179,6 +200,8 @@ func TraceQLFieldToVTField(fieldName string) string {
 		return otelpb.InstrumentationScopeAttrPrefix + fieldName[len("instrumentation."):]
 	} else if fieldName == "status" {
 		return otelpb.StatusCodeField
+	} else if fieldName == "statusMessage" {
+		return otelpb.StatusMessageField
 	} else if fieldName == "service.name" || fieldName == ".service.name" {
 		return otelpb.ResourceAttrServiceName
 	}
@@ -204,6 +227,8 @@ func VTFieldToTraceQL(fieldName string) string {
 		return "instrumentation." + fieldName[len(otelpb.InstrumentationScopeAttrPrefix):]
 	} else if fieldName == otelpb.StatusCodeField {
 		return "status"
+	} else if fieldName == otelpb.StatusMessageField {
+		return "statusMessage"
 	} else if fieldName == otelpb.ResourceAttrServiceName {
 		return "resource.service.name"
 	}

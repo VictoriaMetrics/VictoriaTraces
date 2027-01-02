@@ -312,3 +312,25 @@ func TestSearchResponseJSON(t *testing.T) {
 		t.Fatalf("got %q; want %q", compactResponse.String(), compactExpect.String())
 	}
 }
+
+func TestTagNameToVTField(t *testing.T) {
+	f := func(tagName, expected string) {
+		t.Helper()
+		if got := tagNameToVTField(tagName); got != expected {
+			t.Fatalf("tagNameToVTField(%q): got %q; want %q", tagName, got, expected)
+		}
+	}
+	f("name", "name")
+	f(".name", "name")
+	f("span:name", "name")
+	f("status", "status_code")
+	f("span:status", "status_code")
+	f("span:kind", "kind")
+	f("span:duration", "duration")
+	f("statusMessage", "status_message")
+	f("span:statusMessage", "status_message")
+	f("service.name", "resource_attr:service.name")
+	f(".service.name", "resource_attr:service.name")
+	f("resource.host", "resource_attr:host")
+	f("span.http.method", "span_attr:http.method")
+}

@@ -462,7 +462,7 @@ func parseFilterCommon(lex *lexer, fieldName string) (filter, error) {
 	}
 
 	f := &filterCommon{
-		fieldName: fieldName,
+		fieldName: canonicalIntrinsicName(fieldName),
 		op:        op,
 		value:     phrase,
 	}
