@@ -12,6 +12,7 @@ The following `tip` changes can be tested by building VictoriaTraces components 
 
 ## tip
 
+* SECURITY: [Single-node VictoriaTraces](https://docs.victoriametrics.com/victoriatraces/) and vtselect in [VictoriaTraces cluster](https://docs.victoriametrics.com/victoriatraces/cluster/): prevent a client-supplied `hidden_fields_filters` value in a POST form body from overriding or clearing the filters set by `vmauth` via query args. Previously, such a value could make hidden fields readable. See [this issue #335](https://github.com/VictoriaMetrics/VictoriaTraces/issues/335).
 * FEATURE: [vmui](https://docs.victoriametrics.com/victoriatraces/querying/#web-ui): add the `Volume by service` chart to the Trace Explorer page. It shows the number of spans over time for the top 20 services, so ingestion spikes and the traffic split across services are visible. See [this issue #263](https://github.com/VictoriaMetrics/VictoriaTraces/issues/263).
 * FEATURE: [Single-node VictoriaTraces](https://docs.victoriametrics.com/victoriatraces/) and [VictoriaTraces cluster](https://docs.victoriametrics.com/victoriatraces/cluster/): exclude queue wait time from `-search.logSlowQueryDuration` and replace `totalDuration` and `waitDuration` with `duration` in the slow query log, as in VictoriaMetrics and VictoriaLogs. Log slow `/select/jaeger/*` and `/select/tempo/*` requests too. See [#347](https://github.com/VictoriaMetrics/VictoriaTraces/issues/347).
 
