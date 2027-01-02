@@ -31,7 +31,8 @@ type Vtsingle struct {
 	jaegerAPITraceURL        string
 	jaegerAPIDependenciesURL string
 
-	tempoAPISearchURL string
+	tempoAPISearchURL            string
+	tempoAPIMetricsQueryRangeURL string
 
 	logsQLQueryURL string
 
@@ -82,7 +83,8 @@ func StartVtsingle(instance string, flags, env []string, cli *Client) (*Vtsingle
 		jaegerAPITraceURL:        fmt.Sprintf("http://%s/select/jaeger/api/traces/%%s", stderrExtracts[1]),
 		jaegerAPIDependenciesURL: fmt.Sprintf("http://%s/select/jaeger/api/dependencies", stderrExtracts[1]),
 
-		tempoAPISearchURL: fmt.Sprintf("http://%s/select/tempo/api/search", stderrExtracts[1]),
+		tempoAPISearchURL:            fmt.Sprintf("http://%s/select/tempo/api/search", stderrExtracts[1]),
+		tempoAPIMetricsQueryRangeURL: fmt.Sprintf("http://%s/select/tempo/api/metrics/query_range", stderrExtracts[1]),
 
 		logsQLQueryURL: fmt.Sprintf("http://%s/select/logsql/query", stderrExtracts[1]),
 
@@ -174,6 +176,21 @@ func (app *Vtsingle) TempoAPISearch(t *testing.T, q string, start, end time.Time
 	}
 	res, _ := app.cli.Get(t, app.tempoAPISearchURL+"?"+uv.Encode())
 	return NewTempoAPISearchResponse(t, res)
+}
+
+// TempoAPIMetricsQueryRange is a test helper function that executes TraceQL metrics query
+// by sending an HTTP GET request to /select/tempo/api/metrics/query_range Vtsingle endpoint.
+func (app *Vtsingle) TempoAPIMetricsQueryRange(t *testing.T, q string, start, end time.Time, step string) *TempoAPIMetricsQueryRangeResponse {
+	t.Helper()
+
+	uv := url.Values{
+		"q":     {q},
+		"start": {strconv.FormatInt(start.Unix(), 10)},
+		"end":   {strconv.FormatInt(end.Unix(), 10)},
+		"step":  {step},
+	}
+	res, _ := app.cli.Get(t, app.tempoAPIMetricsQueryRangeURL+"?"+uv.Encode())
+	return NewTempoAPIMetricsQueryRangeResponse(t, res)
 }
 
 // JaegerAPIDependencies is a test helper function that queries for the dependencies.

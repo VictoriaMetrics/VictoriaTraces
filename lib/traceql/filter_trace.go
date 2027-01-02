@@ -6,10 +6,11 @@ type filterTrace struct {
 }
 
 func (f *filterTrace) String() string {
-	if f.andFilter.String() == "" {
+	s := f.andFilter.String()
+	if s == "" {
 		return "*"
 	}
-	return f.andFilter.String()
+	return s
 }
 
 func (f *filterTrace) GetTraceDurationFilters() []*filterCommon {

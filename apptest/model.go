@@ -278,7 +278,40 @@ type TempoAPISearchResponse struct {
 // TempoTraceSummary is the structure of an item in the `traces` field of the
 // /select/tempo/api/search response.
 type TempoTraceSummary struct {
-	TraceID string `json:"traceID"`
+	TraceID  string         `json:"traceID"`
+	SpanSets []TempoSpanSet `json:"spanSets"`
+}
+
+// TempoSpanSet is the structure of an item in the `spanSets` field of TempoTraceSummary.
+type TempoSpanSet struct {
+	Spans []TempoSpan `json:"spans"`
+}
+
+// TempoSpan is the structure of an item in the `spans` field of TempoSpanSet.
+type TempoSpan struct {
+	SpanID string `json:"spanID"`
+}
+
+// TempoAPIMetricsQueryRangeResponse is an in-memory representation of the
+// /select/tempo/api/metrics/query_range response.
+type TempoAPIMetricsQueryRangeResponse struct {
+	Series []struct {
+		Samples []struct {
+			Value float64 `json:"value"`
+		} `json:"samples"`
+	} `json:"series"`
+}
+
+// NewTempoAPIMetricsQueryRangeResponse is a test helper function that creates a new
+// instance of TempoAPIMetricsQueryRangeResponse by unmarshalling a json string.
+func NewTempoAPIMetricsQueryRangeResponse(t *testing.T, s string) *TempoAPIMetricsQueryRangeResponse {
+	t.Helper()
+
+	res := &TempoAPIMetricsQueryRangeResponse{}
+	if err := json.Unmarshal([]byte(s), res); err != nil {
+		t.Fatalf("could not unmarshal query response data=\n%s\n: %v", s, err)
+	}
+	return res
 }
 
 // NewTempoAPISearchResponse is a test helper function that creates a new
