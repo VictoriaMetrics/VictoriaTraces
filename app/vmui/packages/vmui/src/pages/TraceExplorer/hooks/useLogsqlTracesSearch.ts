@@ -16,7 +16,7 @@ export type TraceSummary = {
   errorCount: number;
 };
 
-// OTel status code, as encoded by the LogsQL `status_code` field: 0=UNSET, 1=OK, 2=ERROR.
+// OTel status code, as encoded by the LogsQL `status.code` field: 0=UNSET, 1=OK, 2=ERROR.
 export const ERROR_STATUS_CODE = "2";
 
 export interface SpanLogLine {
@@ -29,8 +29,8 @@ export interface SpanLogLine {
   start_time_unix_nano: string;
   end_time_unix_nano: string;
   kind?: string;
-  status_code?: string;
-  "resource_attr:service.name"?: string;
+  "status.code"?: string;
+  "resource.attribute.service.name"?: string;
   [key: string]: string | undefined;
 }
 
@@ -49,12 +49,12 @@ function groupIntoTraces(spans: SpanLogLine[]): { traces: TraceSummary[]; spansB
 
     return {
       traceID,
-      service: root["resource_attr:service.name"] || "",
+      service: root["resource.attribute.service.name"] || "",
       operation: root.name || "",
       duration: Math.round((Number(root.duration) || 0) / 1000),
       startTime: Math.round((Number(root.start_time_unix_nano) || 0) / 1000),
       spanCount: traceSpans.length,
-      errorCount: traceSpans.filter(s => s.status_code === ERROR_STATUS_CODE).length,
+      errorCount: traceSpans.filter(s => s["status.code"] === ERROR_STATUS_CODE).length,
     };
   });
 

@@ -27,7 +27,7 @@ const SPAN_KIND_TO_CODE: Record<string, string> = {
   CONSUMER: "5",
 };
 
-export const SERVICE_FIELD = "resource_attr:service.name";
+export const SERVICE_FIELD = "resource.attribute.service.name";
 export const OPERATION_FIELD = "name";
 
 export const TAGS_EXCLUDED_FIELDS = new Set([
@@ -65,7 +65,7 @@ export function quoteLogsqlValue(value: string): string {
 
 const SIMPLE_FIELD_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
-// A field name containing `:` (e.g. resource_attr:service.name) is ambiguous with LogsQL's
+// A field name containing `.` or `:` (e.g. resource.attribute.service.name) may be ambiguous with LogsQL's
 // own `field:value` separator unless quoted — plain identifiers don't need it, but quoting
 // them too is harmless, so only the ones that actually need it pay for it.
 function formatLogsqlField(field: string): string {

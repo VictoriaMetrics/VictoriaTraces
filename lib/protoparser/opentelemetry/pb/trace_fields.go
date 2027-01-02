@@ -4,15 +4,15 @@ package pb
 
 // Resource
 const (
-	ResourceAttrPrefix      = "resource_attr:"
-	ResourceAttrServiceName = "resource_attr:service.name" // ResourceAttrServiceName service name is a special resource attribute
+	ResourceAttrPrefix      = "resource.attribute."
+	ResourceAttrServiceName = "resource.attribute.service.name" // ResourceAttrServiceName service name is a special resource attribute
 )
 
 // ScopeSpans - InstrumentationScope
 const (
-	InstrumentationScopeName       = "scope_name"
-	InstrumentationScopeVersion    = "scope_version"
-	InstrumentationScopeAttrPrefix = "scope_attr:"
+	InstrumentationScopeName       = "scope.name"
+	InstrumentationScopeVersion    = "scope.version"
+	InstrumentationScopeAttrPrefix = "scope.attribute."
 )
 
 // Span
@@ -26,7 +26,7 @@ const (
 	KindField                   = "kind"
 	StartTimeUnixNanoField      = "start_time_unix_nano"
 	EndTimeUnixNanoField        = "end_time_unix_nano"
-	SpanAttrPrefixField         = "span_attr:"
+	SpanAttrPrefixField         = "span.attribute."
 	DroppedAttributesCountField = "dropped_attributes_count"
 	// Span_Event Here
 	DroppedEventsCountField = "dropped_events_count"
@@ -39,33 +39,38 @@ const (
 	DurationField = "duration"
 
 	// SpanAttrDbSystemName is a special fields used by service graph queries.
-	SpanAttrDbSystemName = "span_attr:db.system.name"
+	SpanAttrDbSystemName = "span.attribute.db.system.name"
 )
 
 // Span_Event
 const (
-	EventPrefix = "event:"
+	// EventPrefix is the prefix for all span event fields.
+	// Each event field name ends with IndexSeparator + the event index, e.g. "event.name.0".
+	EventPrefix = "event."
 
-	EventTimeUnixNanoField           = "event_time_unix_nano"
-	EventNameField                   = "event_name"
-	EventAttrPrefix                  = "event_attr:"
-	EventDroppedAttributesCountField = "event_dropped_attributes_count"
+	EventTimeUnixNanoField           = "time_unix_nano"
+	EventNameField                   = "name"
+	EventAttrPrefix                  = "attribute." // it'll be used as EventPrefix+EventAttrPrefix
+	EventDroppedAttributesCountField = "dropped_attributes_count"
 )
 
 // Span_Link
 const (
-	LinkPrefix = "link:"
+	LinkPrefix = "link."
 
-	LinkTraceIDField                = "link_trace_id"
-	LinkSpanIDField                 = "link_span_id"
-	LinkTraceStateField             = "link_trace_state"
-	LinkAttrPrefix                  = "link_attr:"
-	LinkDroppedAttributesCountField = "link_dropped_attributes_count"
-	LinkFlagsField                  = "link_flags"
+	LinkTraceIDField                = "trace_id"
+	LinkSpanIDField                 = "span_id"
+	LinkTraceStateField             = "trace_state"
+	LinkAttrPrefix                  = "attribute." // it'll be used as LinkPrefix+LinkAttrPrefix
+	LinkDroppedAttributesCountField = "dropped_attributes_count"
+	LinkFlagsField                  = "flags"
 )
+
+// IndexSeparator separates a span event/link field name from the index of the event/link, e.g. "link.trace_id.0".
+const IndexSeparator = "."
 
 // Status
 const (
-	StatusMessageField = "status_message"
-	StatusCodeField    = "status_code"
+	StatusMessageField = "status.message"
+	StatusCodeField    = "status.code"
 )

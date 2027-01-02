@@ -16,7 +16,7 @@ export const timeSeriesExamples: QueryExamplesSection = {
     count() if (<filter>) as errors
   | math (errors / total) as error_rate`,
       query: `* | stats by (_time:5m) count() as total,
-    count() if (status_code:="2") as errors
+    count() if (status.code:="2") as errors
   | math (errors / total) as error_rate`,
       description: "Track the error rate over time",
       docAnchor: "math-pipe"
@@ -24,7 +24,7 @@ export const timeSeriesExamples: QueryExamplesSection = {
     {
       title: "Latency by Time and Service",
       pattern: "<q> | stats by (_time:<interval>, <field>) avg(duration) as avg_duration",
-      query: "* | stats by (_time:5m, resource_attr:service.name) avg(duration) as avg_duration",
+      query: "* | stats by (_time:5m, resource.attribute.service.name) avg(duration) as avg_duration",
       description: "Create one latency series per service over time",
       docAnchor: "stats-pipe"
     },
@@ -32,7 +32,7 @@ export const timeSeriesExamples: QueryExamplesSection = {
       title: "Throughput for a Service",
       pattern: `<filter> | stats by (_time:<interval>) count() as spans
   | sort by (_time)`,
-      query: `resource_attr:service.name:="checkout-service" | stats by (_time:1m) count() as spans
+      query: `resource.attribute.service.name:="checkout-service" | stats by (_time:1m) count() as spans
 | sort by (_time)`,
       description: "Measure requests per interval for a single service",
       docAnchor: "stats-pipe"

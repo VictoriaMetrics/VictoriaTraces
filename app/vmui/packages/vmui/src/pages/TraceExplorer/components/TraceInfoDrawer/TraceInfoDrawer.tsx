@@ -32,8 +32,8 @@ export interface TraceInfoDrawerProps {
 }
 
 const WIDTH_STORAGE_KEY = "TRACE_INFO_DRAWER_WIDTH";
-const ATTRIBUTE_KEY_PREFIXES = ["resource_attr:", "span_attr:"];
-const SKIPPED_ATTRIBUTE_KEYS = new Set(["resource_attr:service.name"]);
+const ATTRIBUTE_KEY_PREFIXES = ["resource.attribute.", "span.attribute."];
+const SKIPPED_ATTRIBUTE_KEYS = new Set(["resource.attribute.service.name"]);
 const MAX_ATTRIBUTES = 10;
 
 const getDefaultWidth = () => {
@@ -63,12 +63,12 @@ const getAttributeItems = (rootSpan?: SpanLogLine): Attribute[] => {
     })
     .slice(0, MAX_ATTRIBUTES)
     .map(([key, value]) => ({
-      key: key.replace(/^(resource_attr:|span_attr:)/, ""),
+      key: key.replace(/^(resource\.attribute\.|span\.attribute\.)/, ""),
       value,
     }));
 };
 
-const getServiceName = (span: SpanLogLine) => span["resource_attr:service.name"] || "unknown";
+const getServiceName = (span: SpanLogLine) => span["resource.attribute.service.name"] || "unknown";
 
 interface ServiceBreakdownItem {
   service: string;
@@ -192,7 +192,7 @@ const TraceInfoDrawer: FC<TraceInfoDrawerProps> = ({
 
   const rootSpan = useMemo(() => getRootSpan(spans), [spans]);
   const attributeItems = useMemo(() => getAttributeItems(rootSpan), [rootSpan]);
-  const errorSpans = useMemo(() => spans.filter(span => span.status_code === ERROR_STATUS_CODE), [spans]);
+  const errorSpans = useMemo(() => spans.filter(span => span["status.code"] === ERROR_STATUS_CODE), [spans]);
   const serviceBreakdown = useMemo(() => getServiceBreakdown(spans), [spans]);
   const criticalSpan = useMemo(() => getCriticalSpan(spans), [spans]);
 
@@ -342,7 +342,7 @@ const TraceInfoDrawer: FC<TraceInfoDrawerProps> = ({
                     <div className="vm-trace-info-drawer-errors__content">
                       <div className="vm-trace-info-drawer-errors__name">{span.name}</div>
                       <div className="vm-trace-info-drawer-errors__service">
-                        {span["resource_attr:service.name"]}
+                        {span["resource.attribute.service.name"]}
                       </div>
                     </div>
                   </div>

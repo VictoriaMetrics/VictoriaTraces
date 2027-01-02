@@ -12,15 +12,15 @@ export const searchExamples: QueryExamplesSection = {
     },
     {
       title: "Filter by Service",
-      pattern: "resource_attr:service.name:=\"<service>\"",
-      query: "resource_attr:service.name:=\"checkout-service\"",
+      pattern: "resource.attribute.service.name:=\"<service>\"",
+      query: "resource.attribute.service.name:=\"checkout-service\"",
       description: "Find spans produced by a specific service",
       docAnchor: "exact-filter"
     },
     {
       title: "Filter by Multiple Services",
-      pattern: "resource_attr:service.name:in(\"<s1>\", ..., \"<sN>\")",
-      query: "resource_attr:service.name:in(\"checkout-service\", \"payment-service\")",
+      pattern: "resource.attribute.service.name:in(\"<s1>\", ..., \"<sN>\")",
+      query: "resource.attribute.service.name:in(\"checkout-service\", \"payment-service\")",
       description: "Find spans produced by any of several services",
       docAnchor: "multi-exact-filter"
     },
@@ -33,9 +33,9 @@ export const searchExamples: QueryExamplesSection = {
     },
     {
       title: "Filter by Span Kind",
-      pattern: "kind:=\"<SERVER|CLIENT|PRODUCER|CONSUMER|INTERNAL>\"",
-      query: "kind:=\"SERVER\"",
-      description: "Find spans of a specific OpenTelemetry span kind",
+      pattern: "kind:=\"<code>\"",
+      query: "kind:=\"2\"",
+      description: "Find spans of a specific OpenTelemetry span kind (1 = INTERNAL, 2 = SERVER, 3 = CLIENT, 4 = PRODUCER, 5 = CONSUMER)",
       docAnchor: "exact-filter"
     },
     {
@@ -54,8 +54,8 @@ export const searchExamples: QueryExamplesSection = {
     },
     {
       title: "Errored Spans",
-      pattern: "status_code:=\"<code>\"",
-      query: "status_code:=\"2\"",
+      pattern: "status.code:=\"<code>\"",
+      query: "status.code:=\"2\"",
       description: "Find spans that finished with an error status (2 = STATUS_CODE_ERROR per OpenTelemetry)",
       docAnchor: "exact-filter"
     },

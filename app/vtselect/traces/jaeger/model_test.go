@@ -77,29 +77,29 @@ func TestFieldsToSpan(t *testing.T) {
 		{Name: otelpb.SpanAttrPrefixField + "attr_2", Value: "attr_2"},
 		{Name: otelpb.DurationField, Value: "123456789"},
 
-		{Name: otelpb.EventPrefix + otelpb.EventTimeUnixNanoField + ":0", Value: "0"},
-		{Name: otelpb.EventPrefix + otelpb.EventNameField + ":0", Value: "event_0"},
-		{Name: otelpb.EventPrefix + otelpb.EventAttrPrefix + "event_attr_1" + ":0", Value: "event_0_attr_1"},
-		{Name: otelpb.EventPrefix + otelpb.EventAttrPrefix + "event_attr_2" + ":0", Value: "event_0_attr_2"},
+		{Name: otelpb.EventPrefix + otelpb.EventTimeUnixNanoField + ".0", Value: "0"},
+		{Name: otelpb.EventPrefix + otelpb.EventNameField + ".0", Value: "event_0"},
+		{Name: otelpb.EventPrefix + otelpb.EventAttrPrefix + "event_attr_1" + ".0", Value: "event_0_attr_1"},
+		{Name: otelpb.EventPrefix + otelpb.EventAttrPrefix + "event_attr_2" + ".0", Value: "event_0_attr_2"},
 
-		{Name: otelpb.EventPrefix + otelpb.EventTimeUnixNanoField + ":1", Value: "1"},
-		{Name: otelpb.EventPrefix + otelpb.EventNameField + ":1", Value: "event_1"},
-		{Name: otelpb.EventPrefix + otelpb.EventAttrPrefix + "event_attr_1" + ":1", Value: "event_1_attr_1"},
-		{Name: otelpb.EventPrefix + otelpb.EventAttrPrefix + "event_attr_2" + ":1", Value: "event_1_attr_2"},
+		{Name: otelpb.EventPrefix + otelpb.EventTimeUnixNanoField + ".1", Value: "1"},
+		{Name: otelpb.EventPrefix + otelpb.EventNameField + ".1", Value: "event_1"},
+		{Name: otelpb.EventPrefix + otelpb.EventAttrPrefix + "event_attr_1" + ".1", Value: "event_1_attr_1"},
+		{Name: otelpb.EventPrefix + otelpb.EventAttrPrefix + "event_attr_2" + ".1", Value: "event_1_attr_2"},
 
-		{Name: otelpb.LinkPrefix + otelpb.LinkTraceIDField + ":0", Value: "1234567890"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkSpanIDField + ":0", Value: "23456"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkTraceStateField + ":0", Value: "link_0_trace_state_1"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "link_attr_1" + ":0", Value: "link_0_trace_attr_1"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "link_attr_2" + ":0", Value: "link_0_trace_attr_2"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "opentracing.ref_type" + ":0", Value: "child_of"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkFlagsField + ":0", Value: "0"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkTraceIDField + ":1", Value: "99999999999"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkSpanIDField + ":1", Value: "98765"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkTraceStateField + ":1", Value: "link_1_trace_state_1"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "link_attr_1" + ":1", Value: "link_1_trace_attr_1"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "link_attr_2" + ":1", Value: "link_1_trace_attr_2"},
-		{Name: otelpb.LinkPrefix + otelpb.LinkFlagsField + ":1", Value: "1"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkTraceIDField + ".0", Value: "1234567890"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkSpanIDField + ".0", Value: "23456"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkTraceStateField + ".0", Value: "link_0_trace_state_1"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "link_attr_1" + ".0", Value: "link_0_trace_attr_1"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "link_attr_2" + ".0", Value: "link_0_trace_attr_2"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "opentracing.ref_type" + ".0", Value: "child_of"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkFlagsField + ".0", Value: "0"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkTraceIDField + ".1", Value: "99999999999"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkSpanIDField + ".1", Value: "98765"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkTraceStateField + ".1", Value: "link_1_trace_state_1"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "link_attr_1" + ".1", Value: "link_1_trace_attr_1"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkAttrPrefix + "link_attr_2" + ".1", Value: "link_1_trace_attr_2"},
+		{Name: otelpb.LinkPrefix + otelpb.LinkFlagsField + ".1", Value: "1"},
 
 		{Name: otelpb.StatusMessageField, Value: "status_message_1"},
 		{Name: otelpb.StatusCodeField, Value: "2"},
@@ -126,8 +126,8 @@ func TestFieldsToSpan(t *testing.T) {
 		tags: []keyValue{
 			{"otel.scope.name", "scope_name_1"},
 			{"otel.scope.version", "scope_version_1"},
-			{"scope_attr:scope_attr_1", "scope_attr_1"},
-			{"scope_attr:scope_attr_2", "scope_attr_2"},
+			{"scope.attribute.scope_attr_1", "scope_attr_1"},
+			{"scope.attribute.scope_attr_2", "scope_attr_2"},
 			{"w3c.tracestate", "trace_state_1"},
 			{"span.kind", "internal"},
 			{"attr_1", "attr_1"},
@@ -171,9 +171,9 @@ func TestRemoveArrayIndex(t *testing.T) {
 			t.Fatalf("removeArrayIndex %q: got %q %q, want %q %q", input, output, idx, wantName, wantIdx)
 		}
 	}
-	f("hello:1", "hello", "1")
-	f("hello:my_index", "hello:my_index", "")
+	f("hello.1", "hello", "1")
+	f("hello.my_index", "hello.my_index", "")
 	f("hello", "hello", "")
-	f("hello:my_index:99999", "hello:my_index", "99999")
-	f("hello:my_index:", "hello:my_index:", "")
+	f("hello.my_index.99999", "hello.my_index", "99999")
+	f("hello.my_index.", "hello.my_index.", "")
 }

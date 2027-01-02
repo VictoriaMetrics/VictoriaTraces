@@ -262,10 +262,10 @@ func TestTraceQLFieldToVTField(t *testing.T) {
 		}
 	}
 
-	f("resource.service.name", "resource_attr:service.name")
-	f("span.http.status_code", "span_attr:http.status_code")
-	f("status", "status_code")
-	f("service.name", "resource_attr:service.name")
+	f("resource.service.name", "resource.attribute.service.name")
+	f("span.http.status_code", "span.attribute.http.status_code")
+	f("status", "status.code")
+	f("service.name", "resource.attribute.service.name")
 	f("duration", "duration")
 	f("name", "name")
 }
@@ -279,9 +279,9 @@ func TestVTFieldToTraceQL(t *testing.T) {
 		}
 	}
 
-	f("resource_attr:service.name", "resource.service.name")
-	f("span_attr:http.status_code", "span.http.status_code")
-	f("status_code", "status")
+	f("resource.attribute.service.name", "resource.service.name")
+	f("span.attribute.http.status_code", "span.http.status_code")
+	f("status.code", "status")
 	f("duration", "duration")
 	f("name", "name")
 }

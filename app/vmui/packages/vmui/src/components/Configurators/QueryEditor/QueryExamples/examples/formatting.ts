@@ -20,14 +20,14 @@ export const formattingExamples: QueryExamplesSection = {
     {
       title: "Field Rename",
       pattern: "<q> | rename <old> as <new>",
-      query: "* | rename resource_attr:service.name as service",
+      query: "* | rename resource.attribute.service.name as service",
       description: "Give a field a shorter name in the output",
       docAnchor: "rename-pipe"
     },
     {
       title: "Field Deletion",
       pattern: "<q> | delete <f1>, ..., <fN>",
-      query: "* | delete span_attr:http.request.header.authorization",
+      query: "* | delete span.attribute.http.request.header.authorization",
       description: "Remove sensitive or noisy attributes from the output",
       docAnchor: "delete-pipe"
     },

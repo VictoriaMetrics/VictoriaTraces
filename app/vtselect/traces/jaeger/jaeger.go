@@ -364,8 +364,8 @@ func parseJaegerTraceQueryParam(_ context.Context, r *http.Request) (*query.Trac
 	// some special fields in the OpenTelemetry span will be treated as span attributes/tags
 	// in query result, so they should be converted to proper filters correspondingly.
 	// e.g.: `otel.status_description` attribute in query result could be:
-	// 1. retrieved from `span_attr:otel.status_description` field directly.
-	// 2. converted from `status_message` field for Jaeger API.
+	// 1. retrieved from `span.attribute.otel.status_description` field directly.
+	// 2. converted from `status.message` field for Jaeger API.
 	for k, v := range p.Attributes {
 		// convert to OpenTelemetry field name in storage.
 		if field, ok := spanAttributeMap[k]; ok {

@@ -76,7 +76,7 @@ func rowsToResourceSpans(rows []*tracecommon.Row) ([]*otelpb.ResourceSpans, erro
 			case otelpb.StatusCodeField:
 				statusCode, err := strconv.ParseInt(field.Value, 10, 32)
 				if err != nil {
-					return nil, fmt.Errorf("invalid status_code field: %s", err)
+					return nil, fmt.Errorf("invalid status code field: %s", err)
 				}
 				sp.Status.Code = otelpb.StatusCode(statusCode)
 			case otelpb.StatusMessageField:
@@ -200,7 +200,7 @@ func rowsToResourceSpans(rows []*tracecommon.Row) ([]*otelpb.ResourceSpans, erro
 }
 
 func extraAttributeNameAndIndex(input string) (string, string) {
-	splitIdx := strings.LastIndex(input, ":")
+	splitIdx := strings.LastIndex(input, otelpb.IndexSeparator)
 	if splitIdx == -1 {
 		return input, ""
 	}

@@ -122,11 +122,11 @@ func testProtobufJSONConsistency(tc *at.TestCase, sut1, sut2 at.VictoriaTracesWr
 		"dropped_links_count":      true,
 		"dropped_attributes_count": true,
 		"dropped_events_count":     true,
-		"status_code":              true,
+		"status.code":              true,
 		"flags":                    true,
 	}
 	ignoreFieldPrefixes := map[string]bool{
-		"event:event_dropped_attributes_count": true,
+		"event.dropped_attributes_count": true,
 	}
 	for i := range response1.LogLines {
 		// let's try not to complicate the test and simply unmarshal them as key-value, and compare.

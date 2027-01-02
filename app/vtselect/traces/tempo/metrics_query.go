@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	otelpb "github.com/VictoriaMetrics/VictoriaTraces/lib/protoparser/opentelemetry/pb"
 	"github.com/VictoriaMetrics/VictoriaTraces/lib/traceql"
 )
 
@@ -49,7 +50,7 @@ func translateMetricsQuery(traceQLStr string, timestamp int64) (*metricsQueryTra
 
 	// Only span streams should be taken into account. Internal streams such as index and service graph streams
 	// must be excluded.
-	baseFilterStr := `{resource_attr:service.name!=""} AND `
+	baseFilterStr := `{` + otelpb.ResourceAttrServiceName + `!=""} AND `
 
 	// Get the filter part in LogsQL format.
 	filterStr := q.Filter()
